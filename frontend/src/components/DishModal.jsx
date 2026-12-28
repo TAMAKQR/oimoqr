@@ -3,6 +3,7 @@ import { useCartStore } from '../store/cartStore';
 import toast from 'react-hot-toast';
 import { cacheBustImage } from '../utils/imageCache';
 import ImageWithLoader from './ImageWithLoader';
+import { useTranslation } from 'react-i18next';
 
 // Отдельный компонент для карточки рекомендации, чтобы реагировать на изменения корзины
 const RecommendationCard = ({
@@ -16,6 +17,7 @@ const RecommendationCard = ({
   restaurantId,
   restaurantName
 }) => {
+  const { t } = useTranslation();
   const items = useCartStore((state) => state.items);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const itemInCart = items.find(item => item.dish.id === dish.id);
@@ -124,6 +126,7 @@ const DishModal = ({
   canAddToCart = true,
   onAddToCartBlocked
 }) => {
+  const { t } = useTranslation();
   const [dish, setDish] = useState(initialDish);
   // Используем объект для хранения выбранных опций для каждого модификатора
   const [selectedModifiers, setSelectedModifiers] = useState({});
@@ -270,7 +273,7 @@ const DishModal = ({
 
     // Проверяем, не из другого ли ресторана
     if (restaurantId && isOtherRestaurant(restaurantId)) {
-      if (window.confirm('В корзине блюда из другого ресторана. Очистить корзину и добавить это блюдо?')) {
+      if (window.confirm(t('customerMenu.confirmSwitchRestaurant'))) {
         switchRestaurant(restaurantId, restaurantName);
       } else {
         return;
@@ -285,7 +288,7 @@ const DishModal = ({
     for (const modifier of requiredModifiers) {
       const availableOptions = (modifier.options || []).filter((option) => option?.available !== false);
       if (availableOptions.length === 0) {
-        toast.error(`Опция "${modifier.name}" временно недоступна`, {
+        toast.error(t('customerMenu.modifierUnavailable', { name: modifier.name }), {
           duration: 3000,
           icon: '⚠️'
         });
@@ -293,7 +296,7 @@ const DishModal = ({
       }
       const selected = selectedModifiers[modifier.id];
       if (!selected || selected.length === 0) {
-        toast.error(`Пожалуйста, выберите "${modifier.name}" (обязательно)`, {
+        toast.error(t('customerMenu.chooseModifier', { name: modifier.name }), {
           duration: 3000,
           icon: '⚠️'
         });
@@ -303,7 +306,7 @@ const DishModal = ({
 
     // Если базовая цена = 0 и нет выбранных модификаторов - показываем ошибку
     if (basePrice === 0 && selectedOptions.length === 0) {
-      toast.error('Пожалуйста, выберите опции для этого блюда');
+      toast.error(t('customerMenu.chooseDishOptions'));
       return;
     }
 
@@ -314,7 +317,7 @@ const DishModal = ({
     // Добавляем блюдо с модификаторами в корзину
     addItem(dish, selectedOptions, restaurantId, restaurantName);
 
-    toast.success(`${dish.name} добавлен в корзину!`);
+    toast.success(t('customerMenu.dishAdded', { name: dish.name }));
     onClose();
   };
 
@@ -342,7 +345,7 @@ const DishModal = ({
           type="button"
           onClick={onClose}
           className="absolute right-3 top-3 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-white/60 bg-white/95 text-gray-700 shadow-md backdrop-blur transition-colors hover:bg-white"
-          aria-label="Закрыть карточку блюда"
+          aria-label={t('customerMenu.close')}
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
@@ -366,7 +369,7 @@ const DishModal = ({
                     }}
                     disabled={favoriteLoading}
                     className="w-11 h-11 sm:w-12 sm:h-12 bg-white/90 backdrop-blur-sm rounded-full shadow-lg flex items-center justify-center hover:bg-white active:scale-95 transition"
-                    aria-label={isFavorite ? 'Удалить из избранного' : 'Добавить в избранное'}
+                    aria-label={isFavorite ? t('customerMenu.removeFavorite') : t('customerMenu.addFavorite')}
                   >
                     {favoriteLoading ? (
                       <svg className="w-5 h-5 text-gray-400 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -402,7 +405,7 @@ const DishModal = ({
             {!isAvailable && (
               <div className="absolute inset-0 bg-black bg-opacity-40 flex items-center justify-center rounded-t-2xl sm:rounded-t-lg">
                 <span className="px-4 py-2 bg-red-500 text-white text-lg font-bold rounded-full shadow-lg">
-                  НЕТ В НАЛИЧИИ
+                  {t('customerMenu.noAvailable')}
                 </span>
               </div>
             )}
@@ -414,7 +417,7 @@ const DishModal = ({
             <h2 id="dish-modal-title" className="text-xl font-bold tracking-tight text-gray-950 sm:text-2xl">{dish.name}</h2>
             {!isAvailable && !dish.image && (
               <span className="px-3 py-1 bg-red-500 text-white text-xs font-bold rounded-full">
-                НЕТ В НАЛИЧИИ
+                {t('customerMenu.noAvailable')}
               </span>
             )}
           </div>
@@ -432,10 +435,10 @@ const DishModal = ({
                       <fieldset key={modifier.id} className="mb-5 rounded-2xl border border-error-100 bg-error-50/40 p-4">
                         <legend className="px-1 text-sm font-semibold text-gray-950">{modifier.name}</legend>
                         <p className="mb-3 mt-1 text-xs text-error-600">
-                          {modifier.isRequired ? 'Обязательный выбор' : 'Необязательно'}
+                          {modifier.isRequired ? t('customerMenu.requiredChoice') : t('customerMenu.optional')}
                         </p>
                         <div className="p-3 border border-red-100 bg-red-50 rounded-lg text-xs text-red-600">
-                          Сейчас нет доступных вариантов для "{modifier.name}"
+                          {t('customerMenu.noOptionsAvailable', { name: modifier.name })}
                         </div>
                       </fieldset>
                     );
@@ -445,8 +448,10 @@ const DishModal = ({
                     <fieldset key={modifier.id} className="mb-5 rounded-2xl border border-gray-200 p-4">
                       <legend className="px-1 text-sm font-semibold text-gray-950">{modifier.name}</legend>
                       <p className="mb-3 mt-1 text-xs text-gray-500">
-                        {modifier.type === 'single' ? 'Выберите один вариант' : 'Можно выбрать несколько'}
-                        {modifier.isRequired ? ' · обязательно' : ' · необязательно'}
+                        {modifier.type === 'single' ? t('customerMenu.selectOne') : t('customerMenu.selectMultiple')}
+                        {modifier.isRequired
+                          ? ` · ${t('customerMenu.requiredSuffix')}`
+                          : ` · ${t('customerMenu.optionalSuffix')}`}
                       </p>
                       <div className="space-y-2">
                         {availableOptions.map((option) => (
@@ -485,7 +490,7 @@ const DishModal = ({
           {/* Рекомендации */}
           {recommendations.length > 0 && (
             <div className="mt-5 border-t border-gray-200 pt-4 pb-2">
-              <p className="text-sm font-semibold text-gray-800 mb-2">Рекомендуемые блюда</p>
+              <p className="text-sm font-semibold text-gray-800 mb-2">{t('customerMenu.recommendedDishes')}</p>
               <div className="grid grid-cols-2 gap-2.5">
                 {recommendations.map((rec) => {
                   return (
@@ -515,7 +520,7 @@ const DishModal = ({
         <div className="sticky bottom-0 left-0 right-0 border-t border-gray-200 bg-white/95 p-4 shadow-[0_-10px_30px_rgba(24,35,51,0.08)] backdrop-blur sm:p-5">
           <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 sm:gap-0">
             <div className="flex justify-between sm:block">
-              <p className="text-xs sm:text-sm text-gray-600">Итого:</p>
+              <p className="text-xs sm:text-sm text-gray-600">{t('customerMenu.total')}</p>
               <p className="text-xl sm:text-2xl font-bold text-primary-600">
                 {getTotalPrice()} {currency}
               </p>
@@ -524,7 +529,7 @@ const DishModal = ({
               <button
                 onClick={onClose}
                 className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl border border-gray-200 text-2xl font-light text-gray-600 transition-colors hover:bg-gray-100 active:bg-gray-200"
-                aria-label="Закрыть"
+                aria-label={t('customerMenu.close')}
               >
                 ×
               </button>
@@ -539,8 +544,8 @@ const DishModal = ({
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                   <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z" />
                 </svg>
-                <span className="hidden sm:inline">{isAvailable ? 'Добавить' : 'Недоступно'}</span>
-                <span className="sm:hidden">{isAvailable ? 'В корзину' : 'Недоступно'}</span>
+                <span className="hidden sm:inline">{isAvailable ? t('customerMenu.add') : t('customerMenu.unavailable')}</span>
+                <span className="sm:hidden">{isAvailable ? t('customerMenu.inBasket') : t('customerMenu.unavailable')}</span>
               </button>
             </div>
           </div>

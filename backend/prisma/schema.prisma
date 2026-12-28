@@ -75,6 +75,7 @@ model Restaurant {
   bonusExpiryDays       Int?
   defaultLanguage       String   @default("ru")
   showLanguagePopup     Boolean  @default(false)
+  uiTranslations        Json?
 
   // Business type
   businessType String @default("RESTAURANT") // RESTAURANT | HOTEL

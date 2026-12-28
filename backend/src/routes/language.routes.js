@@ -3,6 +3,8 @@ import {
   getAvailableLanguages,
   getRestaurantLanguages,
   updateRestaurantLanguages,
+  getRestaurantUiTranslations,
+  updateRestaurantUiTranslations,
   getDishTranslations,
   getAllDishTranslations,
   createDishTranslation,
@@ -21,6 +23,8 @@ router.get('/available', getAvailableLanguages);
 
 router.get('/restaurants/:restaurantId', authenticate, getRestaurantLanguages);
 router.put('/restaurants/:restaurantId', authenticate, updateRestaurantLanguages);
+router.get('/restaurants/:restaurantId/ui-translations', authenticate, getRestaurantUiTranslations);
+router.put('/restaurants/:restaurantId/ui-translations', authenticate, updateRestaurantUiTranslations);
 
 router.get('/restaurants/:restaurantId/translations', authenticate, getAllDishTranslations);
 

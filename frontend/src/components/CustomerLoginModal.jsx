@@ -1,7 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useCustomerAuthStore } from '../store/customerAuthStore';
 import api from '../services/api';
+import { useTranslation } from 'react-i18next';
 
 const COUNTRIES = [ // Вынесено за пределы компонента для предотвращения пересоздания
     { code: 'KG', dial: '+996', flag: '🇰🇬', name: 'Кыргызстан', placeholder: '555 123 456' },
@@ -20,6 +21,7 @@ const COUNTRIES = [ // Вынесено за пределы компонента
 ];
 
 export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, restaurantId }) {
+    const { t, i18n } = useTranslation();
     const setAuth = useCustomerAuthStore((state) => state.setAuth);
     const [step, setStep] = useState(1);
     const [selectedCountry, setSelectedCountry] = useState(COUNTRIES[0]);
@@ -29,6 +31,12 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
     const [loading, setLoading] = useState(false);
     const [retryAfter, setRetryAfter] = useState(0);
     const codeInputs = useRef([]);
+    const countryNames = useMemo(() => {
+        const locale = i18n.language === 'kg' ? 'ky' : i18n.language;
+        return typeof Intl.DisplayNames === 'function'
+            ? new Intl.DisplayNames([locale], { type: 'region' })
+            : null;
+    }, [i18n.language]);
 
     // По умолчанию KG (пользователь может выбрать вручную)
     // IP detection отключен из-за блокировки ip-api.com
@@ -47,38 +55,38 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
 
     const handleSendCode = async (e) => {
         e.preventDefault();
-        if (!phoneNumber.trim()) { toast.error('Введите номер телефона'); return; }
+        if (!phoneNumber.trim()) { toast.error(t('customerMenu.enterPhone')); return; }
         const fullPhone = selectedCountry.dial + phoneNumber.replace(/\D/g, '');
         setLoading(true);
         try {
             await api.post('/customers/whatsapp/send-code', { phoneNumber: fullPhone, restaurantId });
-            toast.success('Код отправлен по SMS!');
+            toast.success(t('customerMenu.codeSentSuccess'));
             setStep(2);
             setRetryAfter(60);
         } catch (error) {
             if (error.response?.status === 429) {
                 const retry = error.response.data.retryAfter || 60;
                 setRetryAfter(retry);
-                toast.error(`Подождите ${retry} секунд`);
+                toast.error(t('customerMenu.waitSeconds', { seconds: retry }));
             } else {
-                toast.error(error.response?.data?.error || 'Ошибка отправки кода');
+                toast.error(error.response?.data?.error || t('customerMenu.sendCodeError'));
             }
         } finally { setLoading(false); }
     };
 
     const verifyCode = async (fullCode) => {
         if (loading) return;
-        if (!fullCode || fullCode.length !== 6) { toast.error('Введите 6-значный код'); return; }
+        if (!fullCode || fullCode.length !== 6) { toast.error(t('customerMenu.enterCode')); return; }
         setLoading(true);
         try {
             const fullPhone = selectedCountry.dial + phoneNumber.replace(/\D/g, '');
             const response = await api.post('/customers/whatsapp/verify-code', { phoneNumber: fullPhone, code: fullCode, restaurantId });
             setAuth(response.data.customer, response.data.token, restaurantId || null);
-            toast.success('Успешный вход!');
+            toast.success(t('customerMenu.loginSuccess'));
             onLoginSuccess?.();
             onClose();
         } catch (error) {
-            toast.error(error.response?.data?.error || 'Неверный код');
+            toast.error(error.response?.data?.error || t('customerMenu.invalidCode'));
             setCode(['', '', '', '', '', '']);
             codeInputs.current[0]?.focus();
         } finally { setLoading(false); }
@@ -110,7 +118,7 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
                 <div className="p-5">
                     {/* Header */}
                     <div className="flex justify-between items-center mb-5">
-                        <h2 className="text-lg font-bold text-gray-900">Вход по телефону</h2>
+                        <h2 className="text-lg font-bold text-gray-900">{t('customerMenu.phoneLogin')}</h2>
                         <button onClick={onClose} className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors">
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -121,7 +129,7 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
                     {step === 1 ? (
                         <form onSubmit={handleSendCode} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1.5">Номер телефона</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1.5">{t('customerMenu.phoneNumber')}</label>
 
                                 {/* Единое поле: флаг + код + номер */}
                                 <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-primary-500 focus-within:border-transparent transition-all">
@@ -158,7 +166,7 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
                                                         className={`w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-primary-50 transition-colors text-sm ${selectedCountry.code === c.code ? 'bg-primary-50 font-medium' : ''}`}
                                                     >
                                                         <span>{c.flag}</span>
-                                                        <span className="flex-1 text-gray-800">{c.name}</span>
+                                                        <span className="flex-1 text-gray-800">{countryNames?.of(c.code) || c.name}</span>
                                                         <span className="text-gray-400">{c.dial}</span>
                                                     </button>
                                                 ))}
@@ -167,7 +175,7 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
                                     </>
                                 )}
 
-                                <p className="text-xs text-gray-400 mt-1.5">SMS с кодом подтверждения</p>
+                                <p className="text-xs text-gray-400 mt-1.5">{t('customerMenu.smsConfirmation')}</p>
                             </div>
 
                             <button
@@ -178,18 +186,20 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
                                 {loading ? (
                                     <span className="flex items-center justify-center gap-2">
                                         <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" /></svg>
-                                        Отправка...
+                                        {t('customerMenu.sending')}
                                     </span>
-                                ) : retryAfter > 0 ? `Повторить через ${retryAfter}с` : 'Получить код'}
+                                ) : retryAfter > 0
+                                    ? t('customerMenu.retryAfter', { seconds: retryAfter })
+                                    : t('customerMenu.getCode')}
                             </button>
                         </form>
                     ) : (
                         <form onSubmit={handleVerifyCode} className="space-y-4">
                             <div className="text-center">
-                                <p className="text-sm text-gray-500">Код отправлен на</p>
+                                <p className="text-sm text-gray-500">{t('customerMenu.codeSent')}</p>
                                 <p className="font-semibold text-gray-900 mt-0.5">{selectedCountry.flag} {selectedCountry.dial} {phoneNumber}</p>
                                 <button type="button" onClick={() => { setStep(1); setCode(['', '', '', '', '', '']); }} className="text-xs text-primary-600 hover:text-primary-700 mt-1 font-medium">
-                                    Изменить номер
+                                    {t('customerMenu.changeNumber')}
                                 </button>
                             </div>
 
@@ -218,17 +228,17 @@ export default function CustomerLoginModal({ isOpen, onClose, onLoginSuccess, re
                                 {loading ? (
                                     <span className="flex items-center justify-center gap-2">
                                         <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" /></svg>
-                                        Проверка...
+                                        {t('customerMenu.checking')}
                                     </span>
-                                ) : 'Войти'}
+                                ) : t('customerMenu.login')}
                             </button>
 
                             <div className="text-center">
                                 {retryAfter > 0 ? (
-                                    <span className="text-xs text-gray-400">Повторить через {retryAfter}с</span>
+                                    <span className="text-xs text-gray-400">{t('customerMenu.retryAfter', { seconds: retryAfter })}</span>
                                 ) : (
                                     <button type="button" onClick={() => { setCode(['', '', '', '', '', '']); setStep(1); setRetryAfter(0); }} className="text-xs text-primary-600 hover:text-primary-700 font-medium">
-                                        Отправить SMS повторно
+                                        {t('customerMenu.sendSmsAgain')}
                                     </button>
                                 )}
                             </div>

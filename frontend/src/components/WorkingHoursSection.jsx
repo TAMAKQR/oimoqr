@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
-const dayLabels = {
-  monday: 'пн',
-  tuesday: 'вт',
-  wednesday: 'ср',
-  thursday: 'чт',
-  friday: 'пт',
-  saturday: 'сб',
-  sunday: 'вс',
+const dayLabelKeys = {
+  monday: 'dayMonday',
+  tuesday: 'dayTuesday',
+  wednesday: 'dayWednesday',
+  thursday: 'dayThursday',
+  friday: 'dayFriday',
+  saturday: 'daySaturday',
+  sunday: 'daySunday',
 };
 
 const normalizeSchedule = (schedule) => {
@@ -15,7 +16,7 @@ const normalizeSchedule = (schedule) => {
   return schedule;
 };
 
-const getScheduleStatus = (schedule) => {
+const getScheduleStatus = (schedule, t) => {
   if (!schedule) {
     return { isOpen: true, message: '', currentDay: null, todaySchedule: null };
   }
@@ -40,7 +41,7 @@ const getScheduleStatus = (schedule) => {
   if (prevSchedule?.isOpen && !prevSchedule?.is247 && prevOpen !== null && prevClose !== null && prevClose < prevOpen && currentTime < prevClose) {
     return {
       isOpen: true,
-      message: `Открыто до ${prevSchedule.close}`,
+      message: t('customerMenu.openUntil', { time: prevSchedule.close }),
       currentDay,
       todaySchedule,
     };
@@ -49,7 +50,7 @@ const getScheduleStatus = (schedule) => {
   if (!todaySchedule || !todaySchedule.isOpen) {
     return {
       isOpen: false,
-      message: 'Сегодня выходной',
+      message: t('customerMenu.closedToday'),
       currentDay,
       todaySchedule,
     };
@@ -58,7 +59,7 @@ const getScheduleStatus = (schedule) => {
   if (todaySchedule.is247) {
     return {
       isOpen: true,
-      message: 'Круглосуточно',
+      message: t('customerMenu.aroundClock'),
       currentDay,
       todaySchedule,
     };
@@ -78,7 +79,7 @@ const getScheduleStatus = (schedule) => {
   if (isOpenNow) {
     return {
       isOpen: true,
-      message: `Открыто до ${todaySchedule.close}`,
+      message: t('customerMenu.openUntil', { time: todaySchedule.close }),
       currentDay,
       todaySchedule,
     };
@@ -87,7 +88,7 @@ const getScheduleStatus = (schedule) => {
   if (closeTime > openTime && currentTime < openTime) {
     return {
       isOpen: false,
-      message: `Откроется в ${todaySchedule.open}`,
+      message: t('customerMenu.opensAt', { time: todaySchedule.open }),
       currentDay,
       todaySchedule,
     };
@@ -95,13 +96,14 @@ const getScheduleStatus = (schedule) => {
 
   return {
     isOpen: false,
-    message: 'Закрыто',
+    message: t('customerMenu.closed'),
     currentDay,
     todaySchedule,
   };
 };
 
 const WorkingHoursSection = ({ restaurant }) => {
+  const { t } = useTranslation();
   const [currentStatus, setCurrentStatus] = useState({ isOpen: false, message: '' });
   const [deliveryStatus, setDeliveryStatus] = useState({ isOpen: false, message: '' });
   const [showDetails, setShowDetails] = useState(false);
@@ -111,7 +113,7 @@ const WorkingHoursSection = ({ restaurant }) => {
     // Update status every minute
     const interval = setInterval(checkStatus, 60000);
     return () => clearInterval(interval);
-  }, [restaurant]);
+  }, [restaurant, t]);
 
   const checkStatus = () => {
     if (!restaurant) return;
@@ -124,12 +126,12 @@ const WorkingHoursSection = ({ restaurant }) => {
         isOpen: false,
         message: restaurant.closureReason || 'Временно закрыто'
       });
-      setDeliveryStatus(getScheduleStatus(normalizedDeliveryHours));
+      setDeliveryStatus(getScheduleStatus(normalizedDeliveryHours, t));
       return;
     }
 
-    setCurrentStatus(getScheduleStatus(normalizedWorkingHours));
-    setDeliveryStatus(getScheduleStatus(normalizedDeliveryHours));
+    setCurrentStatus(getScheduleStatus(normalizedWorkingHours, t));
+    setDeliveryStatus(getScheduleStatus(normalizedDeliveryHours, t));
   };
 
   if (!restaurant || (!restaurant.workingHours && !restaurant.isTemporarilyClosed)) {
@@ -151,8 +153,8 @@ const WorkingHoursSection = ({ restaurant }) => {
           }`}
       >
         🕐 {todaySchedule?.is247
-          ? 'Круглосуточно'
-          : (todaySchedule && todaySchedule.isOpen ? `${todaySchedule.open}–${todaySchedule.close}` : 'Выходной')
+          ? t('customerMenu.aroundClock')
+          : (todaySchedule && todaySchedule.isOpen ? `${todaySchedule.open}–${todaySchedule.close}` : t('customerMenu.dayOff'))
         }
       </button>
 
@@ -167,7 +169,7 @@ const WorkingHoursSection = ({ restaurant }) => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-start mb-4">
-              <h3 className="text-lg font-bold">Часы работы</h3>
+              <h3 className="text-lg font-bold">{t('customerMenu.hoursTitle')}</h3>
               <button
                 onClick={() => setShowDetails(false)}
                 className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
@@ -178,7 +180,7 @@ const WorkingHoursSection = ({ restaurant }) => {
 
             {restaurant.isTemporarilyClosed ? (
               <div className="text-center py-4">
-                <p className="text-red-600 font-semibold mb-2">● Временно закрыто</p>
+                <p className="text-red-600 font-semibold mb-2">● {t('customerMenu.temporarilyClosed')}</p>
                 {restaurant.closureReason && (
                   <p className="text-gray-600 text-sm">{restaurant.closureReason}</p>
                 )}
@@ -186,23 +188,25 @@ const WorkingHoursSection = ({ restaurant }) => {
             ) : todaySchedule && todaySchedule.isOpen ? (
               <div>
                 <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-                  <p className="text-sm text-gray-600 mb-1">Сегодня, <span className="capitalize font-medium">{dayLabels[currentDay]}</span></p>
+                  <p className="text-sm text-gray-600 mb-1">{t('customerMenu.today')}, <span className="capitalize font-medium">{t(`customerMenu.${dayLabelKeys[currentDay]}`)}</span></p>
                   <p className="text-lg font-bold">
                     {todaySchedule.is247
-                      ? 'Круглосуточно'
+                      ? t('customerMenu.aroundClock')
                       : `${todaySchedule.open} – ${todaySchedule.close}`}
                   </p>
                   <p className={`text-sm font-medium mt-2 ${currentStatus.isOpen ? 'text-green-600' : 'text-red-600'}`}>
-                    {currentStatus.isOpen ? '● Открыто' : '● Закрыто'}
+                    {currentStatus.isOpen ? `● ${t('customerMenu.open')}` : `● ${t('customerMenu.closed')}`}
                     {currentStatus.message && <span className="font-normal"> • {currentStatus.message}</span>}
                   </p>
                 </div>
 
                 {restaurant.deliveryEnabled && (
                   <div className="mb-4 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    <p className="text-sm text-gray-600 mb-1">Доставка</p>
+                    <p className="text-sm text-gray-600 mb-1">{t('customerMenu.delivery')}</p>
                     <p className={`text-sm font-medium ${deliveryStatus.isOpen ? 'text-green-600' : 'text-red-600'}`}>
-                      {deliveryStatus.isOpen ? '● Принимает заказы' : '● Сейчас не принимает'}
+                      {deliveryStatus.isOpen
+                        ? `● ${t('customerMenu.acceptsOrders')}`
+                        : `● ${t('customerMenu.notAcceptingOrders')}`}
                       {deliveryStatus.message && <span className="font-normal"> • {deliveryStatus.message}</span>}
                     </p>
                   </div>
@@ -210,8 +214,8 @@ const WorkingHoursSection = ({ restaurant }) => {
 
                 {/* All week schedule */}
                 <div className="space-y-2">
-                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Расписание на неделю</p>
-                  {Object.entries(dayLabels).map(([day, label]) => {
+                  <p className="text-xs font-semibold text-gray-500 uppercase mb-2">{t('customerMenu.weeklySchedule')}</p>
+                  {Object.entries(dayLabelKeys).map(([day, labelKey]) => {
                     const schedule = restaurant.workingHours?.[day];
                     const isCurrent = day === currentDay;
                     return (
@@ -220,12 +224,12 @@ const WorkingHoursSection = ({ restaurant }) => {
                         className={`flex justify-between text-sm py-1 ${isCurrent ? 'font-semibold' : ''}`}
                       >
                         <span className={`capitalize ${isCurrent ? 'text-primary-600' : 'text-gray-700'}`}>
-                          {label}
+                          {t(`customerMenu.${labelKey}`)}
                         </span>
                         <span className={schedule?.isOpen ? 'text-gray-900' : 'text-red-600'}>
                           {schedule?.isOpen
-                            ? (schedule.is247 ? 'Круглосуточно' : `${schedule.open} – ${schedule.close}`)
-                            : 'Выходной'
+                            ? (schedule.is247 ? t('customerMenu.aroundClock') : `${schedule.open} – ${schedule.close}`)
+                            : t('customerMenu.dayOff')
                           }
                         </span>
                       </div>
@@ -235,8 +239,8 @@ const WorkingHoursSection = ({ restaurant }) => {
 
                 {restaurant.deliveryEnabled && restaurant.deliveryHours && (
                   <div className="space-y-2 mt-5">
-                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Доставка на неделю</p>
-                    {Object.entries(dayLabels).map(([day, label]) => {
+                    <p className="text-xs font-semibold text-gray-500 uppercase mb-2">{t('customerMenu.deliverySchedule')}</p>
+                    {Object.entries(dayLabelKeys).map(([day, labelKey]) => {
                       const schedule = restaurant.deliveryHours?.[day];
                       const isCurrent = day === currentDay;
                       return (
@@ -245,12 +249,12 @@ const WorkingHoursSection = ({ restaurant }) => {
                           className={`flex justify-between text-sm py-1 ${isCurrent ? 'font-semibold' : ''}`}
                         >
                           <span className={`capitalize ${isCurrent ? 'text-primary-600' : 'text-gray-700'}`}>
-                            {label}
+                            {t(`customerMenu.${labelKey}`)}
                           </span>
                           <span className={schedule?.isOpen ? 'text-gray-900' : 'text-red-600'}>
                             {schedule?.isOpen
-                              ? (schedule.is247 ? 'Круглосуточно' : `${schedule.open} – ${schedule.close}`)
-                              : 'Выходной'
+                              ? (schedule.is247 ? t('customerMenu.aroundClock') : `${schedule.open} – ${schedule.close}`)
+                              : t('customerMenu.dayOff')
                             }
                           </span>
                         </div>
@@ -261,7 +265,7 @@ const WorkingHoursSection = ({ restaurant }) => {
               </div>
             ) : (
               <div className="text-center py-4">
-                <p className="text-red-600 font-semibold">● Сегодня выходной</p>
+                <p className="text-red-600 font-semibold">● {t('customerMenu.closedToday')}</p>
               </div>
             )}
           </div>

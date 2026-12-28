@@ -8,6 +8,12 @@ const AVAILABLE_LANGUAGES = [
   { code: 'tr', name: 'Türkçe' }
 ];
 
+const isPlainObject = (value) => (
+  value !== null &&
+  typeof value === 'object' &&
+  !Array.isArray(value)
+);
+
 const getLanguageManagementContext = async (restaurantId) => {
   const restaurant = await prisma.restaurant.findUnique({
     where: { id: restaurantId },
@@ -68,6 +74,87 @@ export const getRestaurantLanguages = async (req, res, next) => {
       isInherited: context.isInherited,
       managementRestaurantId: context.managementRestaurantId
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getRestaurantUiTranslations = async (req, res, next) => {
+  try {
+    const { restaurantId } = req.params;
+
+    if (!ensureRestaurantAccess(req, res, restaurantId)) {
+      return;
+    }
+
+    const context = await getLanguageManagementContext(restaurantId);
+
+    if (!context) {
+      return res.status(404).json({ error: 'Restaurant not found' });
+    }
+
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { id: context.managementRestaurantId },
+      select: { uiTranslations: true }
+    });
+
+    res.json({
+      uiTranslations: restaurant?.uiTranslations || {},
+      isInherited: context.isInherited,
+      managementRestaurantId: context.managementRestaurantId
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateRestaurantUiTranslations = async (req, res, next) => {
+  try {
+    const { restaurantId } = req.params;
+    const { uiTranslations } = req.body;
+
+    if (!ensureRestaurantOwnerAccess(req, res, restaurantId)) {
+      return;
+    }
+
+    const context = await getLanguageManagementContext(restaurantId);
+
+    if (!context) {
+      return res.status(404).json({ error: 'Restaurant not found' });
+    }
+
+    if (context.isInherited) {
+      return res.status(403).json({
+        error: 'Shared template locked',
+        message: 'Переводы интерфейса филиала наследуются от главного ресторана.'
+      });
+    }
+
+    if (!isPlainObject(uiTranslations) || JSON.stringify(uiTranslations).length > 50000) {
+      return res.status(400).json({ error: 'Invalid interface translations' });
+    }
+
+    const languageCodes = new Set(AVAILABLE_LANGUAGES.map(({ code }) => code));
+    for (const [languageCode, phrases] of Object.entries(uiTranslations)) {
+      if (!languageCodes.has(languageCode) || !isPlainObject(phrases)) {
+        return res.status(400).json({ error: 'Invalid interface translations' });
+      }
+
+      for (const [phraseKey, translation] of Object.entries(phrases)) {
+        if (!/^[a-zA-Z0-9._-]{1,80}$/.test(phraseKey) ||
+            typeof translation !== 'string' ||
+            translation.length > 500) {
+          return res.status(400).json({ error: 'Invalid interface translations' });
+        }
+      }
+    }
+
+    const restaurant = await prisma.restaurant.update({
+      where: { id: context.managementRestaurantId },
+      data: { uiTranslations }
+    });
+
+    res.json({ uiTranslations: restaurant.uiTranslations || {} });
   } catch (error) {
     next(error);
   }

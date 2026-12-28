@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Компонент автодополнения адреса через Yandex Geocoder API
@@ -11,6 +12,7 @@ import api from '../services/api';
  * @param {object} restaurant - ресторан (город/страна для точности)
  */
 const AddressAutocomplete = ({ value, onChange, onSelect, placeholder, className, restaurant, cityOverride }) => {
+    const { t } = useTranslation();
     const [suggestions, setSuggestions] = useState([]);
     const [showDropdown, setShowDropdown] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -91,7 +93,7 @@ const AddressAutocomplete = ({ value, onChange, onSelect, placeholder, className
                 value={value}
                 onChange={handleChange}
                 onFocus={handleFocus}
-                placeholder={placeholder || 'Введите адрес'}
+                placeholder={placeholder || t('customerMenu.streetHouse')}
                 className={className || 'input-field w-full text-sm'}
                 autoComplete="off"
             />

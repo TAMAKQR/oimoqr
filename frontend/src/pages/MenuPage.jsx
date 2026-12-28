@@ -20,6 +20,8 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { useTheme } from '../theme/ThemeProvider';
 import { cacheBustImage } from '../utils/imageCache';
+import { useTranslation } from 'react-i18next';
+import customerMenuResources from '../i18n/customerMenuResources';
 
 const clamp = (value, min = 0, max = 1) => Math.min(Math.max(value, min), max);
 
@@ -177,6 +179,7 @@ const MenuPage = () => {
   const cartRestaurantId = useCartStore((state) => state.restaurantId);
   const switchRestaurant = useCartStore((state) => state.switchRestaurant);
   const { setTheme, themes, setCustomColors } = useTheme();
+  const { t, i18n } = useTranslation();
   const [restaurant, setRestaurant] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -310,7 +313,9 @@ const MenuPage = () => {
           ok: false,
           address: '',
           cityMismatch: true,
-          message: response.data?.message || (city ? `Адрес должен быть в городе ${city}` : 'Адрес вне доступного города')
+          message: response.data?.message || (city
+            ? t('customerMenu.addressCityMismatch', { city })
+            : t('customerMenu.addressOutsideCity'))
         };
       }
     } catch {
@@ -322,12 +327,12 @@ const MenuPage = () => {
       cityMismatch: false,
       message: ''
     };
-  }, [guestAddressCity, restaurant?.city]);
+  }, [guestAddressCity, restaurant?.city, t]);
 
   const requestGuestLocation = useCallback(() => {
     if (!navigator?.geolocation) {
       setIsAutoLocating(false);
-      toast.error('Геолокация не поддерживается на этом устройстве');
+      toast.error(t('customerMenu.locationUnavailable'));
       setShowGuestMapModal(true);
       return;
     }
@@ -339,7 +344,7 @@ const MenuPage = () => {
         const longitude = Number(position.coords?.longitude);
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
           setIsAutoLocating(false);
-          toast.error('Не удалось определить координаты');
+          toast.error(t('customerMenu.locatingError'));
           return;
         }
 
@@ -347,7 +352,7 @@ const MenuPage = () => {
           const reverse = await reverseGeocodeByCoords(latitude, longitude);
           if (reverse.cityMismatch) {
             setIsAutoLocating(false);
-            toast.error(reverse.message || 'Адрес вне доступного города');
+            toast.error(reverse.message || t('customerMenu.addressOutsideCity'));
             setShowGuestMapModal(true);
             return;
           }
@@ -356,24 +361,24 @@ const MenuPage = () => {
           setGuestAddressInput(formattedAddress || '');
           setGuestAddressCoords({ latitude, longitude });
           setIsAutoLocating(false);
-          toast.success('Проверьте адрес и подтвердите');
+          toast.success(t('customerMenu.checkAddress'));
         })();
       },
       () => {
         setIsAutoLocating(false);
-        toast.error('Не удалось получить геолокацию. Вы можете разрешить доступ в настройках браузера.');
+        toast.error(t('customerMenu.locationPermissionError'));
         setShowGuestMapModal(true);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
     );
-  }, [saveGuestDeliveryLocation, reverseGeocodeByCoords]);
+  }, [saveGuestDeliveryLocation, reverseGeocodeByCoords, t]);
 
   const confirmGuestAddress = useCallback(async () => {
     const latitude = Number(guestAddressCoords?.latitude ?? guestDeliveryLocation?.latitude);
     const longitude = Number(guestAddressCoords?.longitude ?? guestDeliveryLocation?.longitude);
 
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      toast.error('Сначала определите адрес доставки');
+      toast.error(t('customerMenu.addressRequired'));
       return;
     }
 
@@ -393,11 +398,13 @@ const MenuPage = () => {
         if (geo.data?.found) {
           saveGuestDeliveryLocation(geo.data.latitude, geo.data.longitude, geo.data.formattedAddress || finalAddress, true);
           setGuestAddressCoords({ latitude: geo.data.latitude, longitude: geo.data.longitude });
-          toast.success('Адрес подтвержден');
+          toast.success(t('customerMenu.addressConfirmed'));
           return;
         }
         if (geo.data?.cityMismatch) {
-          toast.error(geo.data?.message || (city ? `Адрес должен быть в городе ${city}` : 'Адрес вне доступного города'));
+          toast.error(geo.data?.message || (city
+            ? t('customerMenu.addressCityMismatch', { city })
+            : t('customerMenu.addressOutsideCity')));
           return;
         }
       } catch {
@@ -407,40 +414,44 @@ const MenuPage = () => {
 
     const reverse = await reverseGeocodeByCoords(latitude, longitude);
     if (reverse.cityMismatch) {
-      toast.error(reverse.message || (city ? `Адрес должен быть в городе ${city}` : 'Адрес вне доступного города'));
+      toast.error(reverse.message || (city
+        ? t('customerMenu.addressCityMismatch', { city })
+        : t('customerMenu.addressOutsideCity')));
       return;
     }
     if (!finalAddress && reverse.address) {
       finalAddress = reverse.address;
     }
     if (!hasHouseNumber(finalAddress)) {
-      toast.error('Укажите улицу и номер дома');
+      toast.error(t('customerMenu.streetHouseRequired'));
       return;
     }
 
     saveGuestDeliveryLocation(latitude, longitude, finalAddress, true);
-    toast.success('Адрес подтвержден');
-  }, [guestAddressCoords, guestDeliveryLocation, guestAddressInput, saveGuestDeliveryLocation, reverseGeocodeByCoords, guestAddressCity, restaurant?.city]);
+    toast.success(t('customerMenu.addressConfirmed'));
+  }, [guestAddressCoords, guestDeliveryLocation, guestAddressInput, saveGuestDeliveryLocation, reverseGeocodeByCoords, guestAddressCity, restaurant?.city, t]);
 
   const applyGuestMapLocation = useCallback(async () => {
     const latitude = Number(guestAddressCoords?.latitude ?? guestDeliveryLocation?.latitude);
     const longitude = Number(guestAddressCoords?.longitude ?? guestDeliveryLocation?.longitude);
 
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      toast.error('Выберите точку на карте');
+      toast.error(t('customerMenu.selectMapPoint'));
       return;
     }
 
     const city = String(guestAddressCity || restaurant?.city || '').trim();
     const reverse = await reverseGeocodeByCoords(latitude, longitude);
     if (reverse.cityMismatch) {
-      toast.error(reverse.message || (city ? `Адрес должен быть в городе ${city}` : 'Адрес вне доступного города'));
+      toast.error(reverse.message || (city
+        ? t('customerMenu.addressCityMismatch', { city })
+        : t('customerMenu.addressOutsideCity')));
       return;
     }
     const mapAddress = reverse.address || '';
     const finalAddress = mapAddress || guestAddressInput?.trim() || guestDeliveryLocation?.address || '';
     if (!hasHouseNumber(finalAddress)) {
-      toast.error('Укажите улицу и номер дома');
+      toast.error(t('customerMenu.streetHouseRequired'));
       return;
     }
 
@@ -448,8 +459,8 @@ const MenuPage = () => {
     setGuestAddressInput(finalAddress);
     setGuestAddressCoords({ latitude, longitude });
     setShowGuestMapModal(false);
-    toast.success('Адрес подтвержден');
-  }, [guestAddressCoords, guestDeliveryLocation, guestAddressInput, reverseGeocodeByCoords, saveGuestDeliveryLocation, guestAddressCity, restaurant?.city]);
+    toast.success(t('customerMenu.addressConfirmed'));
+  }, [guestAddressCoords, guestDeliveryLocation, guestAddressInput, reverseGeocodeByCoords, saveGuestDeliveryLocation, guestAddressCity, restaurant?.city, t]);
 
   // Check customer login status
   useEffect(() => {
@@ -600,7 +611,7 @@ const MenuPage = () => {
         setSelectedCategory(firstVisibleCategory?.id || data.categories[0].id);
       }
     } catch (err) {
-      setError(err.response?.data?.error || 'Ресторан не найден');
+      setError(err.response?.data?.error || '');
     } finally {
       setLoading(false);
     }
@@ -610,6 +621,18 @@ const MenuPage = () => {
   useEffect(() => {
     loadRestaurant(selectedLanguage);
   }, [subdomain, selectedLanguage, loadRestaurant]);
+
+  useEffect(() => {
+    const language = selectedLanguage || restaurant?.defaultLanguage;
+    if (!language) return;
+
+    const overrides = restaurant?.uiTranslations?.[language] || {};
+    i18n.addResourceBundle(language, 'translation', {
+      customerMenu: { ...customerMenuResources[language], ...overrides }
+    }, true, true);
+
+    i18n.changeLanguage(language);
+  }, [selectedLanguage, restaurant?.defaultLanguage, restaurant?.uiTranslations, i18n]);
 
   useEffect(() => {
     if (!restaurant?.id || handledLanguagePromptRestaurantId === restaurant.id) return;
@@ -691,7 +714,7 @@ const MenuPage = () => {
 
   const handleAddToCartBlocked = () => {
     if (!hasSelectedFulfillmentMode && orderMode !== 'dine_in') {
-      toast.error('Выберите способ получения: доставка или самовывоз');
+      toast.error(t('customerMenu.chooseFulfillmentError'));
       return;
     }
 
@@ -699,16 +722,16 @@ const MenuPage = () => {
 
     if (!isCustomerLoggedIn) {
       if (!hasGuestDeliveryLocation) {
-        toast.error('Для доставки сначала укажите адрес');
+        toast.error(t('customerMenu.noDeliveryAddress'));
         if (!isAutoLocating) requestGuestLocation();
         return;
       }
 
-      toast.error('Подтвердите адрес доставки');
+      toast.error(t('customerMenu.confirmAddress'));
       return;
     }
 
-    toast.error('Сначала добавьте адрес доставки в профиле');
+    toast.error(t('customerMenu.profileAddress'));
     navigate('/customer/profile');
   };
 
@@ -739,8 +762,8 @@ const MenuPage = () => {
       switchRestaurant(displayRestaurant.id, displayRestaurant.name);
       setOrderMode(orderMode, null);
       toast(orderMode === 'delivery'
-        ? 'Точка доставки обновлена по адресу. Корзина очищена для актуального филиала.'
-        : 'Точка самовывоза изменена. Корзина очищена для актуального филиала.', {
+        ? t('customerMenu.deliveryPointUpdated')
+        : t('customerMenu.pickupPointUpdated'), {
         icon: '📍',
       });
     }
@@ -858,11 +881,11 @@ const MenuPage = () => {
 
   const handleDesktopCheckout = () => {
     if (!isCartForCurrentRestaurant) {
-      toast.error('Корзина относится к другой точке. Добавьте блюда из текущего меню.');
+      toast.error(t('customerMenu.basketOtherPoint'));
       return;
     }
     if (!hasSelectedFulfillmentMode && orderMode !== 'dine_in') {
-      toast.error('Выберите способ получения: доставка или самовывоз');
+      toast.error(t('customerMenu.chooseFulfillmentError'));
       return;
     }
     if (!effectiveCartItemCount || isBelowMinimum) return;
@@ -890,10 +913,10 @@ const MenuPage = () => {
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.3 3.7 2.6 17a2 2 0 0 0 1.73 3h15.34a2 2 0 0 0 1.73-3L13.7 3.7a2 2 0 0 0-3.4 0Z" />
             </svg>
           </div>
-          <h2 className="text-xl font-bold text-gray-950">Не удалось открыть меню</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-500">{error}</p>
+          <h2 className="text-xl font-bold text-gray-950">{t('customerMenu.menuLoadError')}</h2>
+          <p className="mt-2 text-sm leading-6 text-gray-500">{error || t('customerMenu.menuLoadError')}</p>
           <Button type="button" onClick={() => loadRestaurant(selectedLanguage)} variant="primary" size="lg" className="mt-6 w-full">
-            Повторить
+            {t('customerMenu.retry')}
           </Button>
         </div>
       </div>
@@ -909,14 +932,13 @@ const MenuPage = () => {
             <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-gray-100 p-5">
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div>
-                  <h2 className="text-lg font-bold text-gray-900">Выберите язык</h2>
-                  <p className="text-sm text-gray-500 mt-1">Select language / Тилди тандаңыз</p>
+                  <h2 className="text-lg font-bold text-gray-900">{t('customerMenu.selectLanguage')}</h2>
                 </div>
                 <button
                   type="button"
                   onClick={closeLanguagePrompt}
                   className="flex h-11 w-11 items-center justify-center rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-50"
-                  aria-label="Закрыть"
+                  aria-label={t('customerMenu.close')}
                 >
                   <span className="text-xl leading-none">&times;</span>
                 </button>
@@ -951,7 +973,7 @@ const MenuPage = () => {
             <select
               value={selectedLanguage || restaurant?.defaultLanguage || availableLanguages[0]?.languageCode}
               onChange={(e) => setSelectedLanguage(e.target.value)}
-              aria-label="Язык меню"
+              aria-label={t('customerMenu.language')}
               className="min-h-11 cursor-pointer rounded-xl border-0 bg-transparent px-3 py-2 text-sm font-semibold uppercase text-gray-700 focus:outline-none"
             >
               {availableLanguages.map(lang => (
@@ -971,8 +993,8 @@ const MenuPage = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate('/customer/profile')}
-                title="Личный кабинет"
-                aria-label="Личный кабинет"
+                title={t('customerMenu.personalAccount')}
+                aria-label={t('customerMenu.personalAccount')}
               >
                 <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -983,8 +1005,8 @@ const MenuPage = () => {
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowLoginModal(true)}
-                title="Войти"
-                aria-label="Войти"
+                title={t('customerMenu.login')}
+                aria-label={t('customerMenu.login')}
               >
                 <svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -995,7 +1017,7 @@ const MenuPage = () => {
               variant="ghost"
               size="sm"
               onClick={() => setIsSearchOpen(true)}
-              aria-label="Открыть поиск"
+              aria-label={t('customerMenu.openSearch')}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
@@ -1021,7 +1043,7 @@ const MenuPage = () => {
         {orderMode !== 'dine_in' && (
           <div className="px-4 pt-4">
             <div className="rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-sm">
-              <div className="mb-3 text-sm font-semibold text-neutral-700">Способ получения</div>
+              <div className="mb-3 text-sm font-semibold text-neutral-700">{t('customerMenu.fulfillmentMethod')}</div>
               <div className={`grid grid-cols-2 gap-1 ${deliveryAvailable ? '' : 'flex flex-col gap-1'}`}>
                 {deliveryAvailable && (
                   <Button
@@ -1030,7 +1052,7 @@ const MenuPage = () => {
                     size="sm"
                     onClick={() => setOrderMode('delivery', null)}
                   >
-                    Доставка
+                    {t('customerMenu.delivery')}
                   </Button>
                 )}
                 <Button
@@ -1039,12 +1061,12 @@ const MenuPage = () => {
                   size="sm"
                   onClick={() => setOrderMode('pickup', null)}
                 >
-                   Самовывоз
+                   {t('customerMenu.pickup')}
                 </Button>
               </div>
               {isPickupMode && (
                 <p className="mt-3 text-xs text-neutral-500">
-                  Адрес доставки не нужен — заберёте самостоятельно.
+                  {t('customerMenu.pickupInfo')}
                 </p>
               )}
             </div>
@@ -1062,7 +1084,7 @@ const MenuPage = () => {
                   size="sm"
                   className="w-full"
                 >
-                  {isAutoLocating ? 'Определяем адрес...' : 'Определить адрес автоматически'}
+                  {isAutoLocating ? t('customerMenu.locatingAddress') : t('customerMenu.detectAddress')}
                 </Button>
                 <Button
                   onClick={() => setShowGuestMapModal(true)}
@@ -1070,7 +1092,7 @@ const MenuPage = () => {
                   size="sm"
                   className="w-full"
                 >
-                  Указать вручную
+                  {t('customerMenu.manualAddress')}
                 </Button>
               </div>
             )}
@@ -1097,8 +1119,8 @@ const MenuPage = () => {
                   <button
                     onClick={() => setShowGuestMapModal(true)}
                     className="h-9 w-9 shrink-0 rounded-full border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition-colors flex items-center justify-center"
-                    aria-label="Изменить адрес"
-                    title="Изменить адрес"
+                    aria-label={t('customerMenu.address')}
+                    title={t('customerMenu.address')}
                   >
                     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 20h9" />
@@ -1112,7 +1134,7 @@ const MenuPage = () => {
                     onClick={confirmGuestAddress}
                     className="mt-2 w-full rounded-lg py-2.5 bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors"
                   >
-                    Подтвердить
+                    {t('customerMenu.confirm')}
                   </button>
                 )}
               </div>
@@ -1281,7 +1303,7 @@ const MenuPage = () => {
               ))}
               {visibleCategories.length === 0 && (
                 <div className="px-4 py-2 rounded-full bg-neutral-100 text-neutral-400 text-xs font-medium animate-pulse">
-                  Нет категорий
+                  {t('customerMenu.noCategories')}
                 </div>
               )}
             </div>
@@ -1292,7 +1314,7 @@ const MenuPage = () => {
         <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)_300px] lg:gap-6 lg:px-6 lg:py-6">
           <aside className="hidden lg:block">
             <div className="sticky top-24 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400 mb-4 px-2">Категории</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400 mb-4 px-2">{t('customerMenu.categories')}</p>
               <div className="space-y-1">
                 {visibleCategories.map((category) => (
                   <Button
@@ -1307,7 +1329,7 @@ const MenuPage = () => {
                 ))}
                 {visibleCategories.length === 0 && (
                   <div className="px-3 py-2 rounded-lg bg-neutral-50 text-neutral-400 text-xs font-medium animate-pulse">
-                    Нет категорий
+                    {t('customerMenu.noCategories')}
                   </div>
                 )}
               </div>
@@ -1318,8 +1340,8 @@ const MenuPage = () => {
             {!isSearching && visibleCategories.length === 0 ? (
               <EmptyState
                  icon=""
-                title="Меню пока пусто"
-                description="В этом заведении ещё нет доступных блюд. Зайдите позже или свяжитесь с администратором."
+                title={t('customerMenu.emptyMenuTitle')}
+                description={t('customerMenu.emptyMenuDescription')}
               />
             ) : (
               <>
@@ -1341,7 +1363,7 @@ const MenuPage = () => {
                           🍽️
                         </div>
                         <p className="text-sm text-neutral-500 font-medium">
-                          В этой категории пока нет блюд
+                          {t('customerMenu.noDishesInCategory')}
                         </p>
                       </div>
                     ) : (
@@ -1381,7 +1403,7 @@ const MenuPage = () => {
                 <div className="space-y-10">
                 {categoriesToRender.length === 0 && (
                   <div className="text-center text-gray-500 py-10">
-                    Ничего не найдено
+                    {t('customerMenu.searchNoResults')}
                   </div>
                 )}
 
@@ -1425,26 +1447,26 @@ const MenuPage = () => {
           <aside className="hidden lg:block">
             <div className="sticky top-24 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-base font-semibold text-gray-900">Корзина</h3>
-                <span className="text-xs text-gray-500">{effectiveCartItemCount} шт.</span>
+                <h3 className="text-base font-semibold text-gray-900">{t('customerMenu.cart')}</h3>
+                <span className="text-xs text-gray-500">{effectiveCartItemCount} {t('customerMenu.itemCount')}</span>
               </div>
 
               <div className="rounded-xl bg-gray-50 px-3 py-2 border border-gray-200 mb-3">
-                <div className="text-xs text-gray-500 mb-1">Сумма заказа</div>
+                <div className="text-xs text-gray-500 mb-1">{t('customerMenu.orderTotal')}</div>
                 <div className="text-lg font-bold text-gray-900">{effectiveCartTotal.toFixed(2)} {currencySymbol}</div>
               </div>
 
               {!isCartForCurrentRestaurant && cartItemCount > 0 && (
                 <p className="text-xs text-amber-600 mb-3">
-                  В корзине есть блюда из другой точки. Добавьте позиции из текущего филиала.
+                  {t('customerMenu.otherRestaurantWarning')}
                 </p>
               )}
 
               {orderMode !== 'dine_in' && minOrderAmount > 0 && (
                 <p className={`text-xs mb-3 ${isBelowMinimum ? 'text-amber-600' : 'text-emerald-600'}`}>
                   {isBelowMinimum
-                    ? `Минимум для доставки: ${minOrderAmount} ${currencySymbol}`
-                    : 'Минимальная сумма выполнена'}
+                    ? t('customerMenu.minimumDelivery', { amount: minOrderAmount, currency: currencySymbol })
+                    : t('customerMenu.minimumReached')}
                 </p>
               )}
 
@@ -1456,7 +1478,7 @@ const MenuPage = () => {
                   : 'bg-primary-600 text-white hover:bg-primary-700'
                   }`}
               >
-                Оформить заказ
+                {t('customerMenu.checkout')}
               </button>
             </div>
           </aside>
@@ -1471,11 +1493,11 @@ const MenuPage = () => {
               <div className="px-4 pt-2 pb-3 border-b border-gray-100">
                 <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-gray-200" />
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-gray-900">Адрес</h3>
+                  <h3 className="text-base font-semibold text-gray-900">{t('customerMenu.address')}</h3>
                   <button
                     onClick={() => setShowGuestMapModal(false)}
                     className="w-9 h-9 rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50"
-                    aria-label="Закрыть карту"
+                    aria-label={t('customerMenu.close')}
                   >
                     ×
                   </button>
@@ -1484,12 +1506,12 @@ const MenuPage = () => {
 
               <div className="px-4 py-3 space-y-3 overflow-y-auto flex-1">
                 <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Город (если определился неверно)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.cityLabel')}</label>
                   <input
                     type="text"
                     value={guestAddressCity}
                     onChange={(e) => setGuestAddressCity(e.target.value)}
-                    placeholder={displayRestaurant?.city || 'Город'}
+                    placeholder={displayRestaurant?.city || t('customerMenu.city')}
                     className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm"
                   />
                 </div>
@@ -1505,7 +1527,7 @@ const MenuPage = () => {
                       longitude: suggestion.longitude
                     });
                   }}
-                  placeholder="Улица, дом"
+                  placeholder={t('customerMenu.streetHouse')}
                   className="w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm"
                   restaurant={displayRestaurant}
                   cityOverride={guestAddressCity}
@@ -1527,7 +1549,7 @@ const MenuPage = () => {
                   onClick={applyGuestMapLocation}
                   className="w-full rounded-xl py-3 bg-primary-600 text-white text-base font-semibold hover:bg-primary-700 transition-colors"
                 >
-                  Я здесь
+                  {t('customerMenu.here')}
                 </button>
               </div>
             </div>
@@ -1546,7 +1568,7 @@ const MenuPage = () => {
                       setSearchTerm('');
                     }}
                     className="p-2 -ml-2 rounded-full hover:bg-gray-100 transition"
-                    aria-label="Закрыть поиск"
+                    aria-label={t('customerMenu.closeSearch')}
                   >
                     <svg className="w-6 h-6 text-gray-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <line x1="18" y1="6" x2="6" y2="18" />
@@ -1564,7 +1586,7 @@ const MenuPage = () => {
                       type="text"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder="Найти блюдо или описание"
+                      placeholder={t('customerMenu.searchPlaceholder')}
                       className="flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-500 focus:outline-none"
                       autoFocus
                     />
@@ -1572,7 +1594,7 @@ const MenuPage = () => {
                       <button
                         onClick={() => setSearchTerm('')}
                         className="text-gray-400 hover:text-gray-600 transition"
-                        aria-label="Очистить поиск"
+                        aria-label={t('customerMenu.clearSearch')}
                       >
                         ✕
                       </button>
@@ -1581,7 +1603,7 @@ const MenuPage = () => {
                 </div>
                 {isSearching && (
                   <div className="mt-3 text-xs text-gray-500">
-                    Найдено блюд: {searchResults.length}
+                    {t('customerMenu.foundDishes', { count: searchResults.length })}
                   </div>
                 )}
               </div>
@@ -1589,13 +1611,13 @@ const MenuPage = () => {
               <div className="flex-1 px-4 pb-6">
                 {!isSearching && (
                   <div className="text-center text-gray-500 mt-12 text-sm">
-                    Начните ввод, чтобы найти блюдо
+                    {t('customerMenu.startTyping')}
                   </div>
                 )}
 
                 {isSearching && searchResults.length === 0 && (
                   <div className="text-center text-gray-500 mt-12 text-sm">
-                    Ничего не найдено
+                    {t('customerMenu.searchNoResults')}
                   </div>
                 )}
 

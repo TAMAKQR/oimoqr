@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import FloatingMenuWidget from '../components/FloatingMenuWidget';
-import { getBusinessType } from '../utils/businessTypes';
 
 const OrderSuccessPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const { t } = useTranslation();
 
     const [fallbackPayload, setFallbackPayload] = useState(() => {
         try {
@@ -19,8 +20,9 @@ const OrderSuccessPage = () => {
     const order = location.state?.order || fallbackPayload?.order;
     const restaurant = location.state?.restaurant || fallbackPayload?.restaurant;
     const currency = location.state?.currency || fallbackPayload?.currency;
-    const businessTypeCfg = getBusinessType(restaurant?.businessType);
-    const tableLabel = businessTypeCfg.tableLabel;
+    const tableLabel = restaurant?.businessType?.toUpperCase() === 'HOTEL'
+        ? t('customerMenu.roomLabel')
+        : t('customerMenu.tableLabel');
 
     const [showCheck, setShowCheck] = useState(false);
     const [showContent, setShowContent] = useState(false);
@@ -51,22 +53,22 @@ const OrderSuccessPage = () => {
                 <div className="max-w-[480px] mx-auto px-4 pt-10 pb-8">
                     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 text-center">
                         <div className="text-4xl mb-3">🧾</div>
-                        <h1 className="text-xl font-bold text-gray-900">Данные заказа не найдены</h1>
+                        <h1 className="text-xl font-bold text-gray-900">{t('customerMenu.noOrderData')}</h1>
                         <p className="text-sm text-gray-500 mt-2">
-                            Страница была открыта без данных заказа. Откройте историю заказов или вернитесь в меню.
+                            {t('customerMenu.noOrderDataDescription')}
                         </p>
                         <div className="mt-5 space-y-2">
                             <button
                                 onClick={() => navigate('/customer/orders', { replace: true })}
                                 className="w-full py-3 rounded-xl bg-primary-600 text-white font-semibold text-sm"
                             >
-                                Перейти к моим заказам
+                                {t('customerMenu.myOrders')}
                             </button>
                             <button
                                 onClick={() => navigate('/', { replace: true })}
                                 className="w-full py-3 rounded-xl bg-white border border-gray-200 text-gray-700 font-medium text-sm"
                             >
-                                Вернуться в меню
+                                {t('customerMenu.returnToMenu')}
                             </button>
                         </div>
                     </div>
@@ -88,28 +90,28 @@ const OrderSuccessPage = () => {
 
     const statusSteps = isDineIn
         ? [
-            { icon: '✓', label: 'Заказ принят', desc: 'Ресторан получил ваш заказ', active: true },
-            { icon: '…', label: 'Готовится', desc: 'Повар начнёт приготовление', active: false },
-            { icon: '✓', label: 'Подан', desc: `Блюда будут принесены к ${tableLabel.toLowerCase()}`, active: false },
+            { icon: '✓', label: t('customerMenu.orderAccepted'), desc: t('customerMenu.restaurantReceivedOrder'), active: true },
+            { icon: '…', label: t('customerMenu.preparing'), desc: t('customerMenu.chefWillPrepare'), active: false },
+            { icon: '✓', label: t('customerMenu.served'), desc: t('customerMenu.servedAtTable', { table: tableLabel.toLowerCase() }), active: false },
         ]
         : isDelivery
             ? [
-                { icon: '✓', label: 'Заказ принят', desc: 'Ресторан получил ваш заказ', active: true },
-                { icon: '…', label: 'Готовится', desc: 'Повар начнёт приготовление', active: false },
-                { icon: '→', label: 'В пути', desc: 'Курьер доставит заказ', active: false },
-                { icon: '✓', label: 'Доставлен', desc: 'Заказ у вас!', active: false },
+                { icon: '✓', label: t('customerMenu.orderAccepted'), desc: t('customerMenu.restaurantReceivedOrder'), active: true },
+                { icon: '…', label: t('customerMenu.preparing'), desc: t('customerMenu.chefWillPrepare'), active: false },
+                { icon: '→', label: t('customerMenu.onTheWay'), desc: t('customerMenu.courierWillDeliver'), active: false },
+                { icon: '✓', label: t('customerMenu.delivered'), desc: t('customerMenu.orderYours'), active: false },
             ]
             : [
-                { icon: '✓', label: 'Заказ принят', desc: 'Ресторан получил ваш заказ', active: true },
-                { icon: '…', label: 'Готовится', desc: 'Повар начнёт приготовление', active: false },
-                { icon: '✓', label: 'Готов', desc: 'Можно забирать!', active: false },
+                { icon: '✓', label: t('customerMenu.orderAccepted'), desc: t('customerMenu.restaurantReceivedOrder'), active: true },
+                { icon: '…', label: t('customerMenu.preparing'), desc: t('customerMenu.chefWillPrepare'), active: false },
+                { icon: '✓', label: t('customerMenu.ready'), desc: t('customerMenu.pickupReady'), active: false },
             ];
 
     const deliveryLabel = isDineIn
-        ? `🍽️ В номер${order.tableNumber ? ` · ${tableLabel} ${order.tableNumber}` : ''}`
+        ? `${t('customerMenu.roomDelivery')}${order.tableNumber ? ` · ${tableLabel} ${order.tableNumber}` : ''}`
         : isDelivery
-            ? '🚗 Доставка'
-            : '🏃 Самовывоз';
+            ? `🚗 ${t('customerMenu.delivery')}`
+            : `🏃 ${t('customerMenu.pickup')}`;
 
     return (
         <div className="min-h-screen bg-gradient-to-b from-green-50 via-white to-gray-50">
@@ -131,14 +133,14 @@ const OrderSuccessPage = () => {
 
                     <div className={`mt-5 text-center transition-all duration-500 ${showContent ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
                         <h1 className="text-2xl font-bold text-gray-900">
-                            {isDineIn ? 'Заказ отправлен!' : 'Заказ оформлен!'}
+                            {isDineIn ? t('customerMenu.orderSent') : t('customerMenu.orderPlaced')}
                         </h1>
                         <p className="text-gray-500 mt-1">
                             {isDineIn
-                                ? 'Ваш заказ отправлен на кухню'
+                                ? t('customerMenu.sentToKitchenMessage')
                                 : isDelivery
-                                    ? 'Ресторан скоро подтвердит ваш заказ'
-                                    : 'Ваш заказ уже в работе'
+                                    ? t('customerMenu.restaurantWillConfirm')
+                                    : t('customerMenu.orderInProgress')
                             }
                         </p>
                     </div>
@@ -149,11 +151,11 @@ const OrderSuccessPage = () => {
                     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
                         <div className="flex items-center justify-between">
                             <div>
-                                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">Номер заказа</span>
+                                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">{t('customerMenu.orderNumber')}</span>
                                 <div className="text-3xl font-bold text-gray-900 mt-0.5">{displayOrderNumber}</div>
                             </div>
                             <div className="text-right">
-                                <span className="text-xs font-medium text-gray-400">Сумма</span>
+                                <span className="text-xs font-medium text-gray-400">{t('customerMenu.orderTotal')}</span>
                                 <div className="text-xl font-bold text-gray-900 mt-0.5">{formattedTotal} {currency}</div>
                             </div>
                         </div>
@@ -161,12 +163,12 @@ const OrderSuccessPage = () => {
                             <span className="text-gray-500">{deliveryLabel}</span>
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
                                 <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                                Принят
+                                {t('customerMenu.accepted')}
                             </span>
                         </div>
                         {restaurant?.name && (
                             <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold px-3 py-1">
-                                🏪 Точка обслуживания: {restaurant.name}
+                                🏪 {t('customerMenu.serviceLocation', { name: restaurant.name })}
                                 {restaurant?.subdomain ? ` (${restaurant.subdomain})` : ''}
                             </div>
                         )}
@@ -176,7 +178,7 @@ const OrderSuccessPage = () => {
                 {/* Status Timeline */}
                 <div className={`transition-all duration-500 delay-200 ${showContent ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
                     <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                        <h3 className="text-sm font-semibold text-gray-900 mb-4">Статус заказа</h3>
+                        <h3 className="text-sm font-semibold text-gray-900 mb-4">{t('customerMenu.orderStatus')}</h3>
                         <div className="space-y-0">
                             {statusSteps.map((step, i) => (
                                 <div key={i} className="flex items-start gap-3">
@@ -209,7 +211,7 @@ const OrderSuccessPage = () => {
                 {items.length > 0 && (
                     <div className={`transition-all duration-500 delay-300 ${showItems ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
                         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                            <h3 className="text-sm font-semibold text-gray-900 mb-3">Ваш заказ</h3>
+                            <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('customerMenu.yourOrder')}</h3>
                             <div className="divide-y divide-gray-100">
                                 {items.map((item, idx) => {
                                     const modifiers = Array.isArray(item.selectedModifiers)
@@ -217,7 +219,7 @@ const OrderSuccessPage = () => {
                                         : typeof item.selectedModifiers === 'string'
                                             ? (() => { try { return JSON.parse(item.selectedModifiers); } catch { return []; } })()
                                             : [];
-                                    const name = item.dish?.name || item.dishName || item.product?.name || item.name || item.productName || 'Позиция';
+                                    const name = item.dish?.name || item.dishName || item.product?.name || item.name || item.productName || t('customerMenu.item');
                                     const itemPrice = Number(item.price) || 0;
                                     const itemQty = Number(item.quantity) || 0;
                                     return (
@@ -242,47 +244,47 @@ const OrderSuccessPage = () => {
                 {/* What's Next Card */}
                 <div className={`transition-all duration-500 delay-400 ${showItems ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
                     <div className="bg-gradient-to-br from-primary-50 to-white rounded-2xl border border-primary-100 p-5">
-                        <h3 className="text-sm font-semibold text-gray-900 mb-3">💡 Что дальше?</h3>
+                        <h3 className="text-sm font-semibold text-gray-900 mb-3">{t('customerMenu.whatNext')}</h3>
                         <ul className="space-y-2.5">
                             {isDineIn ? (
                                 <>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">📱</span>
-                                        <span>Ожидайте — блюда будут поданы к вашему ${tableLabel.toLowerCase()}</span>
+                                        <span>{t('customerMenu.waitForDishesAtTable', { table: tableLabel.toLowerCase() })}</span>
                                     </li>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">🔔</span>
-                                        <span>Следите за статусом заказа в разделе «Мои заказы»</span>
+                                        <span>{t('customerMenu.trackInMyOrders')}</span>
                                     </li>
                                 </>
                             ) : isDelivery ? (
                                 <>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">📞</span>
-                                        <span>Ресторан свяжется с вами для подтверждения</span>
+                                        <span>{t('customerMenu.restaurantWillContact')}</span>
                                     </li>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">🔔</span>
-                                        <span>Следите за статусом заказа в разделе «Мои заказы»</span>
+                                        <span>{t('customerMenu.trackInMyOrders')}</span>
                                     </li>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">📦</span>
-                                        <span>Курьер доставит заказ по указанному адресу</span>
+                                        <span>{t('customerMenu.courierWillBringOrder')}</span>
                                     </li>
                                 </>
                             ) : (
                                 <>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">⏳</span>
-                                        <span>Дождитесь статуса «Готов» перед визитом</span>
+                                        <span>{t('customerMenu.waitUntilReady')}</span>
                                     </li>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">🔔</span>
-                                        <span>Следите за статусом в разделе «Мои заказы»</span>
+                                        <span>{t('customerMenu.trackOrderStatus')}</span>
                                     </li>
                                     <li className="flex items-start gap-2.5 text-sm text-gray-600">
                                         <span className="text-base mt-0.5">📍</span>
-                                        <span>Заберите заказ по адресу ресторана</span>
+                                        <span>{t('customerMenu.pickupAtRestaurant')}</span>
                                     </li>
                                 </>
                             )}
@@ -302,7 +304,7 @@ const OrderSuccessPage = () => {
                         }}
                         className="w-full py-3.5 rounded-xl bg-primary-600 text-white font-semibold text-base shadow-lg shadow-primary-200 active:scale-[0.98] transition"
                     >
-                        📋 Отследить заказ
+                        📋 {t('customerMenu.trackOrder')}
                     </button>
                     <button
                         onClick={() => {
@@ -311,7 +313,7 @@ const OrderSuccessPage = () => {
                         }}
                         className="w-full py-3 rounded-xl bg-white border border-gray-200 text-gray-700 font-medium text-sm active:bg-gray-50 transition"
                     >
-                        ← Вернуться в меню
+                        ← {t('customerMenu.returnToMenu')}
                     </button>
                 </div>
 

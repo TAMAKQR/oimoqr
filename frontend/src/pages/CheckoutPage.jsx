@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { useCustomerAuthStore } from '../store/customerAuthStore';
 import { useCartStore } from '../store/cartStore';
@@ -10,7 +11,6 @@ import api from '../services/api';
 import customerService from '../services/customerService';
 import { restaurantService } from '../services/restaurantService';
 import { finikOrderPaymentService } from '../services/finikOrderPaymentService';
-import { getBusinessType } from '../utils/businessTypes';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
@@ -49,6 +49,7 @@ const hasHouseNumber = (address = '') => /\d/.test(String(address || '').trim())
 const CheckoutPage = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const { t } = useTranslation();
     const { customer } = useCustomerAuthStore();
     const {
         items: cartItems,
@@ -63,8 +64,9 @@ const CheckoutPage = () => {
         reconcileWithRestaurantMenu
     } = useCartStore();
     const { restaurant, currency } = location.state || {};
-    const businessTypeCfg = getBusinessType(restaurant?.businessType);
-    const tableLabel = businessTypeCfg.tableLabel;
+    const tableLabel = restaurant?.businessType?.toUpperCase() === 'HOTEL'
+        ? t('customerMenu.roomLabel')
+        : t('customerMenu.tableLabel');
     const { setTheme, setCustomColors } = useTheme();
 
     // Apply restaurant theme on mount so checkout inherits the QR-menu style
@@ -359,9 +361,9 @@ const CheckoutPage = () => {
                 const summary = reconcileWithRestaurantMenu(nearestMenu);
 
                 if (summary?.removedItems > 0) {
-                    toast.error(`Удалено недоступных позиций: ${summary.removedItems}. Корзина обновлена по ближайшей точке.`, { duration: 5000 });
+                    toast.error(t('customerMenu.deleteUnavailableItems', { count: summary.removedItems }), { duration: 5000 });
                 } else if (summary?.updatedItems > 0) {
-                    toast('Корзина обновлена по ближайшей точке доставки.', { duration: 3000 });
+                    toast(t('customerMenu.cartUpdatedForDelivery'), { duration: 3000 });
                 }
             } catch (error) {
                 console.error('Failed to reconcile cart for serving point', error);
@@ -385,7 +387,8 @@ const CheckoutPage = () => {
         selectedDeliveryCoords?.longitude,
         cartItems?.length,
         cartRestaurantId,
-        reconcileWithRestaurantMenu
+        reconcileWithRestaurantMenu,
+        t
     ]);
 
     const checkZoneByCoords = async (lat, lng) => {
@@ -401,19 +404,19 @@ const CheckoutPage = () => {
                 setZoneStatus('ok');
                 setZoneMessage(
                     data.servingRestaurant?.name
-                        ? `Доставка доступна (${data.distance} км). Обслуживает: ${data.servingRestaurant.name}`
-                        : `Доставка доступна (${data.distance} км)`
+                        ? t('customerMenu.deliveryAvailableDistance', { distance: data.distance, name: data.servingRestaurant.name })
+                        : t('customerMenu.deliveryAvailableDistanceOnly', { distance: data.distance })
                 );
                 setServingRestaurant(data.servingRestaurant || null);
             } else {
                 setZoneStatus('outside');
-                setZoneMessage(data.message || `Адрес за пределами зоны доставки (${data.deliveryRadius} км)`);
+                setZoneMessage(data.message || t('customerMenu.outsideDeliveryRadius', { radius: data.deliveryRadius }));
                 setServingRestaurant(null);
             }
         } catch (err) {
             console.error('Zone check failed:', err);
             setZoneStatus('error');
-            setZoneMessage('Не удалось проверить зону доставки');
+            setZoneMessage(t('customerMenu.zoneCheckFailed'));
             setServingRestaurant(null);
         }
     };
@@ -435,10 +438,10 @@ const CheckoutPage = () => {
             if (!geo.found) {
                 if (geo.cityMismatch) {
                     setZoneStatus('outside');
-                    setZoneMessage(geo.message || (city ? `Адрес должен быть в городе ${city}` : 'Адрес вне доступного города'));
+                    setZoneMessage(geo.message || (city ? t('customerMenu.addressCityMismatch', { city }) : t('customerMenu.addressOutsideCity')));
                 } else {
                     setZoneStatus('error');
-                    setZoneMessage('Не удалось определить координаты адреса');
+                    setZoneMessage(t('customerMenu.addressCoordinatesError'));
                 }
                 return;
             }
@@ -455,7 +458,7 @@ const CheckoutPage = () => {
         } catch (err) {
             console.error('Geocoding failed:', err);
             setZoneStatus('error');
-            setZoneMessage('Не удалось определить координаты адреса');
+            setZoneMessage(t('customerMenu.addressCoordinatesError'));
         }
     };
 
@@ -482,7 +485,7 @@ const CheckoutPage = () => {
                     longitude = Number(geoResp.data.longitude);
                     finalAddress = geoResp.data.formattedAddress || finalAddress;
                 } else if (geoResp.data?.cityMismatch) {
-                    geocodeErrorMessage = geoResp.data?.message || (city ? `Адрес должен быть в городе ${city}` : '');
+                    geocodeErrorMessage = geoResp.data?.message || (city ? t('customerMenu.addressCityMismatch', { city }) : '');
                 }
             } catch {
                 // keep fallback error below
@@ -490,11 +493,11 @@ const CheckoutPage = () => {
         }
 
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-            toast.error(geocodeErrorMessage || 'Не удалось определить координаты адреса');
+            toast.error(geocodeErrorMessage || t('customerMenu.addressCoordinatesError'));
             return;
         }
         if (!hasHouseNumber(finalAddress)) {
-            toast.error('Укажите улицу и номер дома');
+            toast.error(t('customerMenu.streetHouseRequired'));
             return;
         }
 
@@ -511,7 +514,7 @@ const CheckoutPage = () => {
         setGuestAddressCoords({ latitude, longitude });
         setShowGuestAddressForm(false);
         await checkZoneByCoords(latitude, longitude);
-        toast.success('Адрес обновлен');
+        toast.success(t('customerMenu.addressUpdated'));
     };
 
     const loadAddresses = async () => {
@@ -528,7 +531,7 @@ const CheckoutPage = () => {
             }
         } catch (error) {
             console.error('Failed to load addresses', error);
-            toast.error('Не удалось загрузить адреса');
+            toast.error(t('customerMenu.addressesLoadError'));
         } finally {
             setAddressesLoading(false);
         }
@@ -540,11 +543,11 @@ const CheckoutPage = () => {
             return;
         }
         if (!newAddress.address.trim()) {
-            toast.error('Укажите адрес');
+            toast.error(t('customerMenu.addressRequired'));
             return;
         }
         if (!hasHouseNumber(newAddress.address)) {
-            toast.error('Укажите улицу и номер дома');
+            toast.error(t('customerMenu.streetHouseRequired'));
             return;
         }
 
@@ -567,7 +570,7 @@ const CheckoutPage = () => {
                         lat = Number(geoResp.data.latitude);
                         lng = Number(geoResp.data.longitude);
                     } else if (geoResp.data?.cityMismatch) {
-                        toast.error(geoResp.data?.message || (city ? `Адрес должен быть в городе ${city}` : 'Адрес не подходит'));
+                        toast.error(geoResp.data?.message || (city ? t('customerMenu.addressCityMismatch', { city }) : t('customerMenu.addressOutsideCity')));
                         return;
                     }
                 } catch (geoErr) {
@@ -576,7 +579,7 @@ const CheckoutPage = () => {
             }
 
             if ((!Number.isFinite(lat) || !Number.isFinite(lng)) && city) {
-                toast.error(`Адрес должен быть в городе ${city}`);
+                toast.error(t('customerMenu.addressCityMismatch', { city }));
                 return;
             }
 
@@ -585,53 +588,53 @@ const CheckoutPage = () => {
                 ...addrData,
                 ...(Number.isFinite(lat) && Number.isFinite(lng) ? { latitude: lat, longitude: lng } : {})
             });
-            toast.success('Адрес сохранен');
+            toast.success(t('customerMenu.addressSaved'));
             setShowNewAddressForm(false);
             setNewAddress({ address: '', entrance: '', floor: '', apartment: '', comment: '' });
             loadAddresses();
         } catch (error) {
             console.error('Failed to add address', error);
-            toast.error('Не удалось сохранить адрес');
+            toast.error(t('customerMenu.addressSaveError'));
         }
     };
 
     const handleDeleteAddress = async (id) => {
         try {
             await api.delete(`/customers/addresses/${id}`);
-            toast.success('Адрес удален');
+            toast.success(t('customerMenu.addressDeleted'));
             if (selectedAddressId === id) {
                 setSelectedAddressId(null);
             }
             loadAddresses();
         } catch (error) {
             console.error('Failed to delete address', error);
-            toast.error('Не удалось удалить адрес');
+            toast.error(t('customerMenu.addressDeleteError'));
         }
     };
 
     const handlePlaceOrder = async () => {
         if (!cartItems || cartItems.length === 0) {
-            toast.error('Корзина пуста');
+            toast.error(t('customerMenu.emptyCart'));
             return;
         }
 
         if (!customer?.id && !isDineIn) {
             if (!String(guestContactName || '').trim() || guestPhoneDigits.length < 8) {
-                toast.error('Укажите имя и телефон для связи');
+                toast.error(t('customerMenu.enterContactNamePhone'));
                 return;
             }
         }
 
         if (deliveryType === 'delivery') {
             if (customer?.id && !selectedAddressId) {
-                toast.error('Выберите адрес доставки');
+                toast.error(t('customerMenu.selectAddress'));
                 return;
             }
 
             if (customer?.id) {
                 const selectedAddress = addresses.find((addr) => addr.id === selectedAddressId);
                 if (!hasHouseNumber(selectedAddress?.address || '')) {
-                    toast.error('Укажите улицу и номер дома в адресе доставки');
+                    toast.error(t('customerMenu.streetHouseForDelivery'));
                     return;
                 }
             }
@@ -640,11 +643,11 @@ const CheckoutPage = () => {
                 const lat = Number(guestDeliveryLocation?.latitude);
                 const lng = Number(guestDeliveryLocation?.longitude);
                 if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-                    toast.error('Сначала укажите адрес в меню');
+                    toast.error(t('customerMenu.addressInMenu'));
                     return;
                 }
                 if (!hasHouseNumber(guestDeliveryLocation?.address || '')) {
-                    toast.error('Укажите улицу и номер дома');
+                    toast.error(t('customerMenu.streetHouseRequired'));
                     return;
                 }
             }
@@ -657,7 +660,7 @@ const CheckoutPage = () => {
             const guestLng = Number(guestDeliveryLocation?.longitude);
             const normalizedComment = String(comment || '').trim();
             const guestAddressMeta = !customer?.id && deliveryType === 'delivery' && guestAddressDetailParts.length > 0
-                ? `Детали адреса: ${guestAddressDetailParts.join(', ')}`
+                ? `${t('customerMenu.addressDetails')}: ${guestAddressDetailParts.join(', ')}`
                 : '';
             const orderComment = [normalizedComment, guestAddressMeta].filter(Boolean).join('\n');
             const guestAddressPayload = !customer?.id && deliveryType === 'delivery'
@@ -684,7 +687,7 @@ const CheckoutPage = () => {
                 paymentMethod,
                 comment: orderComment || null,
                 ...(!customer?.id ? {
-                    customerName: String(guestContactName || '').trim() || 'Гость',
+                    customerName: String(guestContactName || '').trim() || t('customerMenu.guest'),
                     customerPhone: String(guestContactPhone || '').trim()
                 } : {}),
                 ...guestAddressPayload
@@ -696,7 +699,7 @@ const CheckoutPage = () => {
             const finikPaymentUrl = response?.data?.payment?.url;
             if (paymentMethod === 'finik') {
                 if (!finikPaymentUrl) {
-                    throw new Error('Ссылка для оплаты по QR не получена. Проверьте статус заказа перед повторной оплатой.');
+                    throw new Error(t('customerMenu.qrPaymentLinkMissing'));
                 }
                 window.location.assign(finikPaymentUrl);
                 return;
@@ -723,9 +726,9 @@ const CheckoutPage = () => {
                 const dishesText = stoppedDishes
                     .map((x) => x.name ? `${x.name}${x.reason ? ` (${x.reason})` : ''}` : x.dishId)
                     .join(', ');
-                toast.error(`Некоторые блюда временно недоступны: ${dishesText}`, { duration: 6000 });
+                toast.error(t('customerMenu.unavailableDishes', { dishes: dishesText }), { duration: 6000 });
             } else {
-                const message = error.response?.data?.error || 'Не удалось оформить заказ';
+                const message = error.response?.data?.error || t('customerMenu.orderSubmissionError');
                 toast.error(message);
             }
         } finally {
@@ -774,10 +777,10 @@ const CheckoutPage = () => {
         : guestDeliveryLocation;
     const hasExactDeliveryAddress = useMemo(() => hasHouseNumber(selectedAddressForSummary?.address || ''), [selectedAddressForSummary?.address]);
     const deliveryMethodLabel = isDineIn
-        ? (tableNumber ? `В номер · ${tableLabel} ${tableNumber}` : 'В номер')
+        ? (tableNumber ? `${t('customerMenu.roomDelivery')} · ${tableLabel} ${tableNumber}` : t('customerMenu.roomDelivery'))
         : deliveryType === 'delivery'
-            ? 'Доставка'
-            : 'Самовывоз';
+            ? t('customerMenu.delivery')
+            : t('customerMenu.pickup');
     const compactDeliveryAddress = useMemo(() => {
         const raw = selectedAddressForSummary?.address || '';
         if (!raw) return '';
@@ -799,36 +802,36 @@ const CheckoutPage = () => {
         return source.slice(-2).join(', ') || raw;
     }, [selectedAddressForSummary?.address]);
     const guestAddressDetailParts = useMemo(() => ([
-        guestAddressDetails.entrance && `подъезд ${guestAddressDetails.entrance}`,
-        guestAddressDetails.floor && `этаж ${guestAddressDetails.floor}`,
-        guestAddressDetails.apartment && `кв. ${guestAddressDetails.apartment}`
-    ].filter(Boolean)), [guestAddressDetails]);
+        guestAddressDetails.entrance && `${t('customerMenu.entrance')} ${guestAddressDetails.entrance}`,
+        guestAddressDetails.floor && `${t('customerMenu.floor')} ${guestAddressDetails.floor}`,
+        guestAddressDetails.apartment && `${t('customerMenu.apartment')} ${guestAddressDetails.apartment}`
+    ].filter(Boolean)), [guestAddressDetails, t]);
 
     const placeOrderDisabledReason = useMemo(() => {
-        if (loading) return 'Оформляем заказ...';
-        if (!customer?.id && !isDineIn && !isGuestContactValid) return 'Укажите имя и телефон для связи';
-        if (!isDineIn && deliveryType === 'delivery' && isReconcilingCart) return 'Обновляем корзину по ближайшей точке...';
-        if (!isDineIn && deliveryType === 'delivery' && addressesLoading) return 'Загружаем адреса...';
-        if (!isDineIn && deliveryType === 'delivery' && customer?.id && !selectedAddressId) return 'Выберите адрес доставки';
+        if (loading) return t('customerMenu.placingOrder');
+        if (!customer?.id && !isDineIn && !isGuestContactValid) return t('customerMenu.enterContactNamePhone');
+        if (!isDineIn && deliveryType === 'delivery' && isReconcilingCart) return t('customerMenu.updatingCartNearby');
+        if (!isDineIn && deliveryType === 'delivery' && addressesLoading) return t('customerMenu.loadingAddresses');
+        if (!isDineIn && deliveryType === 'delivery' && customer?.id && !selectedAddressId) return t('customerMenu.selectAddress');
         if (!isDineIn && deliveryType === 'delivery' && !customer?.id) {
             const lat = Number(guestDeliveryLocation?.latitude);
             const lng = Number(guestDeliveryLocation?.longitude);
-            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'Сначала укажите адрес в меню';
-            if (!hasExactDeliveryAddress) return 'Укажите улицу и номер дома';
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return t('customerMenu.addressInMenu');
+            if (!hasExactDeliveryAddress) return t('customerMenu.streetHouseRequired');
         }
-        if (!isDineIn && deliveryType === 'delivery' && customer?.id && !hasExactDeliveryAddress) return 'Укажите улицу и номер дома';
-        if (!isDineIn && deliveryType === 'delivery' && zoneStatus === 'checking') return 'Проверяем зону доставки...';
-        if (!isDineIn && deliveryType === 'delivery' && zoneStatus === 'outside') return 'Адрес вне зоны доставки';
+        if (!isDineIn && deliveryType === 'delivery' && customer?.id && !hasExactDeliveryAddress) return t('customerMenu.streetHouseRequired');
+        if (!isDineIn && deliveryType === 'delivery' && zoneStatus === 'checking') return t('customerMenu.checkDeliveryZone');
+        if (!isDineIn && deliveryType === 'delivery' && zoneStatus === 'outside') return t('customerMenu.deliveryOutsideZone');
         return '';
-    }, [loading, isDineIn, deliveryType, isReconcilingCart, addressesLoading, selectedAddressId, zoneStatus, customer?.id, guestDeliveryLocation?.latitude, guestDeliveryLocation?.longitude, isGuestContactValid, hasExactDeliveryAddress]);
+    }, [loading, isDineIn, deliveryType, isReconcilingCart, addressesLoading, selectedAddressId, zoneStatus, customer?.id, guestDeliveryLocation?.latitude, guestDeliveryLocation?.longitude, isGuestContactValid, hasExactDeliveryAddress, t]);
 
     const isPlaceOrderDisabled = Boolean(placeOrderDisabledReason);
 
     const orderSection = (
         <div className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
-                <h2 className="font-semibold text-base">Ваш заказ</h2>
-                <span className="text-xs text-gray-500">{cartItems.length} поз.</span>
+                <h2 className="font-semibold text-base">{t('customerMenu.yourOrder')}</h2>
+                <span className="text-xs text-gray-500">{cartItems.length} {t('customerMenu.positions')}</span>
             </div>
 
             <div className="divide-y divide-gray-100">
@@ -864,32 +867,36 @@ const CheckoutPage = () => {
 
             <div className="pt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between text-gray-600">
-                    <span>Сумма заказа</span>
+                    <span>{t('customerMenu.orderTotal')}</span>
                     <span>{total.toFixed(2)} {currency}</span>
                 </div>
                 {deliveryType === 'delivery' && (
                     <div className="flex justify-between text-gray-600">
-                        <span>Доставка</span>
+                        <span>{t('customerMenu.delivery')}</span>
                         {isFreeDelivery ? (
-                            <span className="text-green-600 font-medium">Бесплатно ✓</span>
+                            <span className="text-green-600 font-medium">{t('customerMenu.freeDelivery')} ✓</span>
                         ) : (
-                            <span>{deliveryFee > 0 ? `${deliveryFee.toFixed(2)} ${currency}` : 'Бесплатно'}</span>
+                            <span>{deliveryFee > 0 ? `${deliveryFee.toFixed(2)} ${currency}` : t('customerMenu.freeDelivery')}</span>
                         )}
                     </div>
                 )}
                 {deliveryType === 'delivery' && !isFreeDelivery && freeDeliveryThreshold > 0 && (
                     <div className="text-xs text-green-600 bg-green-50 rounded-lg px-3 py-1.5">
-                        Бесплатная доставка от {freeDeliveryThreshold.toFixed(0)} {currency} — добавьте ещё {(freeDeliveryThreshold - total).toFixed(0)} {currency}
+                        {t('customerMenu.freeDeliveryFrom', {
+                            minimum: freeDeliveryThreshold.toFixed(0),
+                            remaining: (freeDeliveryThreshold - total).toFixed(0),
+                            currency
+                        })}
                     </div>
                 )}
                 {customer?.id && appliedBonus > 0 && (
                     <div className="flex justify-between text-green-700">
-                        <span>Списано бонусов</span>
+                        <span>{t('customerMenu.bonusDeduction')}</span>
                         <span>-{appliedBonus} {currency}</span>
                     </div>
                 )}
                 <div className="flex justify-between text-base font-bold text-gray-900">
-                    <span>Итого</span>
+                    <span>{t('customerMenu.total')}</span>
                     <span>{finalTotal} {currency}</span>
                 </div>
             </div>
@@ -908,43 +915,43 @@ const CheckoutPage = () => {
                             }
                             navigate(-1);
                         }}
-                        aria-label={checkoutStep === 2 ? 'К корзине' : 'Назад'}
-                        title={checkoutStep === 2 ? 'К корзине' : 'Назад'}
+                        aria-label={checkoutStep === 2 ? t('customerMenu.backToCart') : t('customerMenu.back')}
+                        title={checkoutStep === 2 ? t('customerMenu.backToCart') : t('customerMenu.back')}
                         className="w-10 h-10 rounded-xl border border-neutral-200 bg-white text-neutral-700 flex items-center justify-center shadow-sm hover:bg-neutral-100 transition-colors"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                         </svg>
                     </button>
-                    <h1 className="text-lg font-bold text-neutral-900">Оформление заказа</h1>
+                    <h1 className="text-lg font-bold text-neutral-900">{t('customerMenu.checkoutTitle')}</h1>
                 </div>
 
                 <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-5">
                     <div className="flex items-center justify-between text-sm text-neutral-500 mb-4">
-                        <span className="font-medium">Шаг {checkoutStep} из 2</span>
+                        <span className="font-medium">{t('customerMenu.step', { step: checkoutStep })}</span>
                     </div>
 
                     <div className="mb-5 grid grid-cols-2 gap-3">
                         <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
-                            <div className="text-[10px] uppercase tracking-wide text-neutral-400">Блюд</div>
+                            <div className="text-[10px] uppercase tracking-wide text-neutral-400">{t('customerMenu.dishCount')}</div>
                             <div className="text-sm font-semibold text-neutral-900">{totalDishCount}</div>
                         </div>
                         <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
-                            <div className="text-[10px] uppercase tracking-wide text-neutral-400">Метод</div>
+                            <div className="text-[10px] uppercase tracking-wide text-neutral-400">{t('customerMenu.method')}</div>
                             <div className="text-sm font-semibold text-neutral-900">{deliveryMethodLabel}</div>
                         </div>
                         {!isDineIn && deliveryType === 'delivery' && (
                             <div className="col-span-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3">
-                                <div className="text-[10px] uppercase tracking-wide text-neutral-400">Адрес</div>
+                                <div className="text-[10px] uppercase tracking-wide text-neutral-400">{t('customerMenu.address')}</div>
                                 <div className="text-sm font-semibold text-neutral-900 truncate">
-                                    {compactDeliveryAddress || (customer?.id ? 'Выберите адрес доставки' : 'Сначала укажите адрес в меню')}
+                                    {compactDeliveryAddress || (customer?.id ? t('customerMenu.selectAddress') : t('customerMenu.addressInMenu'))}
                                 </div>
                             </div>
                         )}
                         <div className="col-span-2 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-500">
                             {servingRestaurant?.name
-                                ? `Обслуживает: ${servingRestaurant.name}`
-                                : `Ресторан: ${restaurant?.name || '—'}`}
+                                ? t('customerMenu.servedBy', { name: servingRestaurant.name })
+                                : t('customerMenu.restaurantName', { name: restaurant?.name || '—' })}
                         </div>
                     </div>
 
@@ -955,7 +962,7 @@ const CheckoutPage = () => {
                             {/* Для dine_in показываем номер комнаты/стола */}
                             {isDineIn ? (
                                 <div className="bg-white rounded-lg shadow-sm p-4">
-                                    <h2 className="font-semibold text-base mb-3">Заказ в номер</h2>
+                                    <h2 className="font-semibold text-base mb-3">{t('customerMenu.roomOrder')}</h2>
                                     <div className="flex items-center gap-3 p-3 bg-primary-50 rounded-lg border-2 border-primary-600">
                                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-primary-700 shadow-sm">
                                             <svg aria-hidden="true" className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -963,14 +970,14 @@ const CheckoutPage = () => {
                                             </svg>
                                         </div>
                                         <div>
-                                            <div className="font-semibold text-base">{tableNumber ? `${tableLabel} ${tableNumber}` : 'Заказ в номер'}</div>
-                                            <div className="text-xs text-gray-500">Заказ будет отправлен на кухню</div>
+                                            <div className="font-semibold text-base">{tableNumber ? `${tableLabel} ${tableNumber}` : t('customerMenu.roomOrder')}</div>
+                                            <div className="text-xs text-gray-500">{t('customerMenu.sentToKitchen')}</div>
                                         </div>
                                     </div>
                                 </div>
                             ) : (
                                 <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-5">
-                                    <h2 className="font-semibold text-base mb-4 text-neutral-900">Способ получения</h2>
+                                    <h2 className="font-semibold text-base mb-4 text-neutral-900">{t('customerMenu.fulfillmentMethod')}</h2>
                                     <div className="grid grid-cols-2 gap-3 rounded-xl bg-neutral-50 p-1.5">
                                         <Button
                                             variant={deliveryType === 'delivery' ? 'primary' : 'secondary'}
@@ -979,9 +986,9 @@ const CheckoutPage = () => {
                                             className="text-left"
                                         >
                                             <div className="flex items-center gap-2">
-                                                <span className="text-sm">Доставка</span>
+                                                <span className="text-sm">{t('customerMenu.delivery')}</span>
                                                 {isFreeDelivery ? (
-                                                    <span className="text-[10px] text-success-600 font-medium">Бесплатно</span>
+                                                    <span className="text-[10px] text-success-600 font-medium">{t('customerMenu.freeDelivery')}</span>
                                                 ) : restaurant?.deliveryFee > 0 ? (
                                                     <span className="text-[10px] text-neutral-500">{restaurant.deliveryFee} {currency}</span>
                                                 ) : null}
@@ -994,8 +1001,8 @@ const CheckoutPage = () => {
                                             className="text-left"
                                         >
                                             <div className="flex items-center gap-2">
-                                                <span className="text-sm">Самовывоз</span>
-                                                <span className="text-[10px] text-neutral-500">Бесплатно</span>
+                                                <span className="text-sm">{t('customerMenu.pickup')}</span>
+                                                <span className="text-[10px] text-neutral-500">{t('customerMenu.freeDelivery')}</span>
                                             </div>
                                         </Button>
                                     </div>
@@ -1004,15 +1011,15 @@ const CheckoutPage = () => {
 
                             {!customer?.id && !isDineIn && (
                                 <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-5 mt-5">
-                                    <h2 className="font-semibold text-base mb-4 text-neutral-900">Контактные данные</h2>
+                                    <h2 className="font-semibold text-base mb-4 text-neutral-900">{t('customerMenu.contactDetails')}</h2>
                                     <div className="space-y-3">
-                                        <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider">Имя</label>
+                                        <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider">{t('customerMenu.name')}</label>
                                         <Input
-                                            placeholder="Например, Азамат"
+                                            placeholder={t('customerMenu.nameExample')}
                                             value={guestContactName}
                                             onChange={(e) => setGuestContactName(e.target.value)}
                                         />
-                                        <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider mt-3">Телефон</label>
+                                        <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider mt-3">{t('customerMenu.phoneNumber')}</label>
                                         <Input
                                             type="tel"
                                             inputMode="tel"
@@ -1022,7 +1029,7 @@ const CheckoutPage = () => {
                                             onChange={(e) => setGuestContactPhone(e.target.value)}
                                         />
                                         <p className="text-xs text-neutral-400 mt-2">
-                                            Нужны только для связи по заказу.
+                                            {t('customerMenu.contactOnly')}
                                         </p>
                                     </div>
                                 </div>
@@ -1036,7 +1043,7 @@ const CheckoutPage = () => {
                                             'bg-yellow-50 text-yellow-700'
                                     }`}>
                                     {zoneStatus === 'checking' && (
-                                        <><svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg> Проверяем зону доставки...</>
+                                        <><svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg> {t('customerMenu.checkDeliveryZone')}</>
                                     )}
                                     {zoneStatus === 'ok' && (
                                         <>{zoneMessage}</>
@@ -1057,7 +1064,7 @@ const CheckoutPage = () => {
                                                 if (Number.isFinite(lat) && Number.isFinite(lng)) {
                                                     checkZoneByCoords(lat, lng);
                                                 }
-                                            }} className="ml-auto text-xs underline font-medium">Повторить</button>
+                                            }} className="ml-auto text-xs underline font-medium">{t('customerMenu.retry')}</button>
                                         </>
                                     )}
                                 </div>
@@ -1067,31 +1074,31 @@ const CheckoutPage = () => {
                                 <div className="bg-white rounded-lg shadow-sm p-4">
                                     <div className="flex items-center justify-between gap-2">
                                         <div className="min-w-0">
-                                            <h2 className="font-semibold text-base">Адрес доставки</h2>
+                                            <h2 className="font-semibold text-base">{t('customerMenu.deliveryAddress')}</h2>
                                             <p className="text-sm text-gray-700 truncate mt-0.5">
-                                                {compactDeliveryAddress || 'Сначала укажите адрес в меню'}
+                                                {compactDeliveryAddress || t('customerMenu.addressInMenu')}
                                             </p>
                                         </div>
                                         <button
                                             onClick={() => setShowGuestAddressForm((prev) => !prev)}
                                             className="shrink-0 rounded-lg px-3 py-1.5 border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
                                         >
-                                            {showGuestAddressForm ? 'Скрыть' : (guestAddressDetailParts.length > 0 ? 'Изменить' : 'Детали')}
+                                            {showGuestAddressForm ? t('customerMenu.hide') : (guestAddressDetailParts.length > 0 ? t('customerMenu.change') : t('customerMenu.details'))}
                                         </button>
                                     </div>
                                     <p className={`mt-2 text-xs ${guestAddressDetailParts.length > 0 ? 'text-gray-500' : 'text-amber-700'}`}>
                                         {guestAddressDetailParts.length > 0
                                             ? guestAddressDetailParts.join(' · ')
-                                            : 'Добавьте подъезд, этаж и квартиру в «Детали»'}
+                                            : t('customerMenu.addAddressDetails')}
                                     </p>
 
                                     {showGuestAddressForm && (
                                         <div className="mt-3 space-y-3">
                                             <div>
-                                                <label className="block text-xs font-medium text-gray-600 mb-1">Город (если определился неверно)</label>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.cityLabel')}</label>
                                                 <input
                                                     type="text"
-                                                    placeholder={restaurant?.city || 'Город'}
+                                                    placeholder={restaurant?.city || t('customerMenu.city')}
                                                     value={guestAddressCity}
                                                     onChange={(e) => setGuestAddressCity(e.target.value)}
                                                     className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition"
@@ -1110,14 +1117,14 @@ const CheckoutPage = () => {
                                                         longitude: suggestion.longitude
                                                     });
                                                 }}
-                                                placeholder="Улица, дом"
+                                                placeholder={t('customerMenu.streetHouse')}
                                                 className="w-full px-3.5 py-3 border border-gray-300 rounded-xl text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition"
                                                 restaurant={restaurant}
                                                 cityOverride={guestAddressCity}
                                             />
                                             <div className="grid grid-cols-3 gap-2.5">
                                                 <div>
-                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Подъезд</label>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.entrance')}</label>
                                                     <input
                                                         type="text"
                                                         placeholder="—"
@@ -1127,7 +1134,7 @@ const CheckoutPage = () => {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Этаж</label>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.floor')}</label>
                                                     <input
                                                         type="text"
                                                         placeholder="—"
@@ -1137,7 +1144,7 @@ const CheckoutPage = () => {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Кв/офис</label>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.office')}</label>
                                                     <input
                                                         type="text"
                                                         placeholder="—"
@@ -1162,13 +1169,13 @@ const CheckoutPage = () => {
                                                     }}
                                                     className="rounded-xl py-2.5 border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-colors"
                                                 >
-                                                    Отмена
+                                                    {t('customerMenu.cancel')}
                                                 </button>
                                                 <button
                                                     onClick={handleSaveGuestAddress}
                                                     className="rounded-xl py-2.5 bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors"
                                                 >
-                                                    Сохранить
+                                                    {t('customerMenu.save')}
                                                 </button>
                                             </div>
                                         </div>
@@ -1180,31 +1187,31 @@ const CheckoutPage = () => {
                                 <div className="bg-white rounded-lg shadow-sm p-4">
                                     <div className="flex justify-between items-center mb-3">
                                         <div>
-                                            <h2 className="font-semibold text-base">Адрес доставки</h2>
-                                            <p className="text-xs text-gray-500 mt-0.5">Выберите адрес, куда привезти заказ</p>
+                                            <h2 className="font-semibold text-base">{t('customerMenu.deliveryAddress')}</h2>
+                                            <p className="text-xs text-gray-500 mt-0.5">{t('customerMenu.addressInstructions')}</p>
                                         </div>
                                         <button onClick={() => setShowNewAddressForm(!showNewAddressForm)} className="inline-flex items-center gap-1.5 text-primary-700 text-xs font-semibold px-2.5 py-1.5 rounded-full bg-primary-50 border border-primary-100">
                                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                                             </svg>
-                                            Добавить
+                                            {t('customerMenu.addAddress')}
                                         </button>
                                     </div>
 
                                     {showNewAddressForm && (
                                         <div className="mb-4 p-4 bg-gray-50 rounded-xl space-y-3 border border-gray-200">
                                             <div>
-                                                <label className="block text-xs font-medium text-gray-600 mb-1.5">Город</label>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('customerMenu.city')}</label>
                                                 <input
                                                     type="text"
                                                     value={newAddressCity}
                                                     onChange={(e) => setNewAddressCity(e.target.value)}
-                                                    placeholder={restaurant?.city || 'Город'}
+                                                    placeholder={restaurant?.city || t('customerMenu.city')}
                                                     className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition"
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-medium text-gray-600 mb-1.5">Адрес *</label>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('customerMenu.address')} *</label>
                                                 <AddressAutocomplete
                                                     value={newAddress.address}
                                                     onChange={(val) => setNewAddress(prev => ({ ...prev, address: val, latitude: null, longitude: null }))}
@@ -1216,7 +1223,7 @@ const CheckoutPage = () => {
                                                             longitude: suggestion.longitude || null
                                                         }));
                                                     }}
-                                                    placeholder="Улица, дом"
+                                                    placeholder={t('customerMenu.streetHouse')}
                                                     className="w-full px-3.5 py-3 border border-gray-300 rounded-xl text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition"
                                                     restaurant={restaurant}
                                                     cityOverride={newAddressCity}
@@ -1224,7 +1231,7 @@ const CheckoutPage = () => {
                                             </div>
                                             <div className="grid grid-cols-3 gap-2.5">
                                                 <div>
-                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Подъезд</label>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.entrance')}</label>
                                                     <input
                                                         type="text"
                                                         placeholder="—"
@@ -1234,7 +1241,7 @@ const CheckoutPage = () => {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Этаж</label>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.floor')}</label>
                                                     <input
                                                         type="text"
                                                         placeholder="—"
@@ -1244,7 +1251,7 @@ const CheckoutPage = () => {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Кв/офис</label>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.office')}</label>
                                                     <input
                                                         type="text"
                                                         placeholder="—"
@@ -1255,10 +1262,10 @@ const CheckoutPage = () => {
                                                 </div>
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-medium text-gray-600 mb-1">Комментарий для курьера</label>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">{t('customerMenu.courierComment')}</label>
                                                 <input
                                                     type="text"
-                                                    placeholder="Домофон, ориентир..."
+                                                    placeholder={t('customerMenu.intercomLandmark')}
                                                     value={newAddress.comment}
                                                     onChange={(e) => setNewAddress({ ...newAddress, comment: e.target.value })}
                                                     className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none transition"
@@ -1266,7 +1273,7 @@ const CheckoutPage = () => {
                                             </div>
                                             <div className="flex gap-2.5 pt-1">
                                                 <Button onClick={handleAddAddress} variant="primary" size="sm" className="flex-1">
-                                                    Сохранить
+                                                    {t('customerMenu.save')}
                                                 </Button>
                                                 <Button
                                                     onClick={() => {
@@ -1277,7 +1284,7 @@ const CheckoutPage = () => {
                                                     size="sm"
                                                     className="flex-1"
                                                 >
-                                                    Отмена
+                                                    {t('customerMenu.cancel')}
                                                 </Button>
                                             </div>
                                         </div>
@@ -1286,12 +1293,12 @@ const CheckoutPage = () => {
                                     <div className="space-y-2">
                                         {addressesLoading ? (
                                             <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-center">
-                                                <p className="text-gray-600 text-sm">Загрузка адресов...</p>
+                                                <p className="text-gray-600 text-sm">{t('customerMenu.loadingAddresses')}</p>
                                             </div>
                                         ) : addresses.length === 0 ? (
                                             <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-4 text-center">
-                                                <p className="text-gray-600 text-sm">Нет сохранённых адресов</p>
-                                                <p className="text-xs text-gray-500 mt-1">Нажмите «Добавить», чтобы сохранить первый адрес доставки</p>
+                                                <p className="text-gray-600 text-sm">{t('customerMenu.noSavedAddresses')}</p>
+                                                <p className="text-xs text-gray-500 mt-1">{t('customerMenu.addFirstAddress')}</p>
                                             </div>
                                         ) : (
                                             addresses.map((addr) => (
@@ -1311,15 +1318,15 @@ const CheckoutPage = () => {
                                                                 <div className="flex items-center gap-2 flex-wrap">
                                                                     <p className="font-medium text-sm text-gray-900 break-words">{addr.address}</p>
                                                                     {selectedAddressId === addr.id && (
-                                                                        <span className="text-[11px] font-semibold text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full">Выбран</span>
+                                                                        <span className="text-[11px] font-semibold text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full">{t('customerMenu.selected')}</span>
                                                                     )}
                                                                     {addr.isDefault && (
-                                                                        <span className="text-[11px] font-semibold text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full">По умолчанию</span>
+                                                                        <span className="text-[11px] font-semibold text-primary-700 bg-primary-100 px-2 py-0.5 rounded-full">{t('customerMenu.defaultAddress')}</span>
                                                                     )}
                                                                 </div>
                                                                 {(addr.entrance || addr.floor || addr.apartment) && (
                                                                     <div className="text-xs text-gray-600 mt-1">
-                                                                        {[addr.entrance && `подъезд ${addr.entrance}`, addr.floor && `этаж ${addr.floor}`, addr.apartment && `кв. ${addr.apartment}`]
+                                                                        {[addr.entrance && `${t('customerMenu.entrance')} ${addr.entrance}`, addr.floor && `${t('customerMenu.floor')} ${addr.floor}`, addr.apartment && `${t('customerMenu.apartment')} ${addr.apartment}`]
                                                                             .filter(Boolean)
                                                                             .join(' · ')}
                                                                     </div>
@@ -1333,7 +1340,7 @@ const CheckoutPage = () => {
                                                             handleDeleteAddress(addr.id);
                                                         }}
                                                         className="absolute top-3 right-3 w-7 h-7 rounded-full bg-red-50 text-red-500 active:text-red-700 flex items-center justify-center"
-                                                        title="Удалить адрес"
+                                                        title={t('customerMenu.deleteAddress')}
                                                     >
                                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -1347,7 +1354,7 @@ const CheckoutPage = () => {
                             )}
 
                             <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 p-5 mt-5">
-                                <h2 className="font-semibold text-base mb-4 text-neutral-900">Способ оплаты</h2>
+                                <h2 className="font-semibold text-base mb-4 text-neutral-900">{t('customerMenu.paymentMethod')}</h2>
                                 <select
                                     value={paymentMethod}
                                     onChange={(e) => {
@@ -1360,25 +1367,25 @@ const CheckoutPage = () => {
                                     }}
                                     className="w-full px-4 py-3 text-base text-neutral-900 bg-white border border-neutral-200 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 cursor-pointer transition-all duration-200 appearance-none"
                                 >
-                                    <option value="cash">Наличными</option>
-                                    {!isDineIn && <option value="card">Картой курьеру</option>}
-                                    {finikAvailable && <option value="finik">Оплатить по QR</option>}
+                                    <option value="cash">{t('customerMenu.cash')}</option>
+                                    {!isDineIn && <option value="card">{t('customerMenu.cardToCourier')}</option>}
+                                    {finikAvailable && <option value="finik">{t('customerMenu.payByQr')}</option>}
                                 </select>
                                 {paymentMethod === 'finik' && (
                                     <p className="mt-3 text-xs text-neutral-500">
-                                        Заказ поступит в ресторан после подтверждения оплаты. Оплата проходит по QR-коду.
+                                        {t('customerMenu.qrPaymentInfo')}
                                     </p>
                                 )}
                             </div>
 
                             {customer?.id && paymentMethod !== 'finik' && (
                                 <div className="bg-white rounded-lg shadow-sm p-4">
-                                    <h2 className="font-semibold text-base mb-3">Списание бонусов</h2>
+                                    <h2 className="font-semibold text-base mb-3">{t('customerMenu.bonusDeduction')}</h2>
                                     {bonusLoading ? (
-                                        <p className="text-sm text-gray-500">Загрузка бонусного баланса...</p>
+                                        <p className="text-sm text-gray-500">{t('customerMenu.loadingBonus')}</p>
                                     ) : (
                                         <div className="space-y-3">
-                                            <p className="text-sm text-gray-600">Доступно: <span className="font-semibold text-gray-900">{bonusBalance}</span></p>
+                                            <p className="text-sm text-gray-600">{t('customerMenu.available')} <span className="font-semibold text-gray-900">{bonusBalance}</span></p>
                                             <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                                                 <input
                                                     type="checkbox"
@@ -1392,11 +1399,11 @@ const CheckoutPage = () => {
                                                     }}
                                                     disabled={bonusBalance <= 0}
                                                 />
-                                                Использовать бонусы в этом заказе
+                                                {t('customerMenu.useBonuses')}
                                             </label>
                                             {useBonuses && (
                                                 <div>
-                                                    <label className="block text-xs font-medium text-gray-600 mb-1.5">Сколько списать</label>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1.5">{t('customerMenu.amountToDeduct')}</label>
                                                     <input
                                                         type="number"
                                                         min="0"
@@ -1406,7 +1413,7 @@ const CheckoutPage = () => {
                                                         onChange={(e) => setBonusRequested(e.target.value)}
                                                         className="input-field w-full text-sm"
                                                     />
-                                                    <p className="mt-1 text-xs text-gray-500">Будет применено: {appliedBonus}</p>
+                                                    <p className="mt-1 text-xs text-gray-500">{t('customerMenu.applied', { amount: appliedBonus })}</p>
                                                 </div>
                                             )}
                                         </div>
@@ -1415,14 +1422,14 @@ const CheckoutPage = () => {
                             )}
 
                             <div className="bg-white rounded-lg shadow-sm p-4">
-                                <h2 className="font-semibold text-base mb-1.5">Комментарий (необязательно)</h2>
+                                <h2 className="font-semibold text-base mb-1.5">{t('customerMenu.optionalComment')}</h2>
                                 {!isDineIn && deliveryType === 'delivery' && !customer?.id && (
                                     <p className="text-xs text-gray-500 mb-3">
-                                        Для подъезда, этажа и квартиры используйте блок «Адрес доставки».
+                                        {t('customerMenu.addressDetailsHint')}
                                     </p>
                                 )}
                                 <textarea
-                                    placeholder="Пожелания по заказу (например, не звонить в дверь)"
+                                    placeholder={t('customerMenu.orderCommentPlaceholder')}
                                     value={comment}
                                     onChange={(e) => setComment(e.target.value)}
                                     className="input-field w-full text-sm"
@@ -1440,7 +1447,7 @@ const CheckoutPage = () => {
                 <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-lg z-50">
                     <div className="max-w-[480px] mx-auto p-3 space-y-2" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' }}>
                         <Button onClick={() => setCheckoutStep(2)} variant="primary" size="lg" className="w-full">
-                            Далее
+                            {t('customerMenu.next')}
                         </Button>
                     </div>
                 </div>
@@ -1455,9 +1462,7 @@ const CheckoutPage = () => {
                             className="w-full"
                             loading={loading}
                         >
-                            {isDineIn
-                                ? `Заказать на ${finalTotal} ${currency}`
-                                : `Оплатить ${finalTotal} ${currency}`}
+                            {t(isDineIn ? 'customerMenu.orderForTotal' : 'customerMenu.payTotal', { total: finalTotal, currency })}
                         </Button>
                         {isPlaceOrderDisabled && (
                             <p className="text-xs text-error-600 text-center font-medium">{placeOrderDisabledReason}</p>
@@ -1471,7 +1476,7 @@ const CheckoutPage = () => {
                 onClose={() => setShowLoginModal(false)}
                 onLoginSuccess={() => {
                     setShowLoginModal(false);
-                    toast.success('Вы успешно вошли!');
+                    toast.success(t('customerMenu.paymentConfirmedLogin'));
                     loadAddresses();
                 }}
                 restaurantId={restaurant?.id}

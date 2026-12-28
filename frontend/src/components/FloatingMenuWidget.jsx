@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 const getLastRestaurantPath = () => {
     try {
@@ -17,11 +18,12 @@ const getLastRestaurantPath = () => {
 
 export default function FloatingMenuWidget() {
     const navigate = useNavigate();
+    const { t } = useTranslation();
 
     return (
         <button
             type="button"
-            title="Открыть меню"
+            title={t('customerMenu.openMenu')}
             onClick={() => navigate(getLastRestaurantPath())}
             className="fixed right-4 z-[65] w-12 h-12 rounded-full bg-white border border-gray-200 shadow-lg flex items-center justify-center text-primary-700 active:scale-95 transition"
             style={{ bottom: 'calc(var(--customer-bottom-nav-height, 0px) + 14px)' }}

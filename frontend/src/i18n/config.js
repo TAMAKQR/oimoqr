@@ -6,12 +6,18 @@ import ruTranslation from '../locales/ru/translation.json';
 import enTranslation from '../locales/en/translation.json';
 import kgTranslation from '../locales/kg/translation.json';
 import trTranslation from '../locales/tr/translation.json';
+import customerMenuResources from './customerMenuResources';
+
+const withCustomerMenu = (translation, language) => ({
+  ...translation,
+  customerMenu: customerMenuResources[language]
+});
 
 const resources = {
-  ru: { translation: ruTranslation },
-  en: { translation: enTranslation },
-  kg: { translation: kgTranslation },
-  tr: { translation: trTranslation }
+  ru: { translation: withCustomerMenu(ruTranslation, 'ru') },
+  en: { translation: withCustomerMenu(enTranslation, 'en') },
+  kg: { translation: withCustomerMenu(kgTranslation, 'kg') },
+  tr: { translation: withCustomerMenu(trTranslation, 'tr') }
 };
 
 i18n

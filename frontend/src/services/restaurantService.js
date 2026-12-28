@@ -83,6 +83,10 @@ export const restaurantService = {
     return response.data;
   },
 
+  clearMenuCache: () => {
+    clearCacheByPrefix('restaurant_');
+  },
+
   updateRestaurant: async (id, data) => {
     const response = await api.put(`/restaurants/${id}`, data);
 

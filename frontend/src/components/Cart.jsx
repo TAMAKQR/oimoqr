@@ -5,9 +5,11 @@ import { useCartStore } from '../store/cartStore';
 import { useCustomerAuthStore } from '../store/customerAuthStore';
 import { getBusinessType } from '../utils/businessTypes';
 import { Button } from './ui/Button';
+import { useTranslation } from 'react-i18next';
 
 const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) => {
   const { customer } = useCustomerAuthStore();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [isCheckingOut, setIsCheckingOut] = useState(false);
 
@@ -36,12 +38,16 @@ const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) =>
     if (!items.length) return;
 
     if (needsFulfillmentChoice) {
-      toast.error('Выберите способ получения: доставка или самовывоз');
+      toast.error(t('customerMenu.chooseFulfillmentError'));
       return;
     }
 
     if (isBelowMinimum) {
-      toast.error(`Минимальная сумма заказа: ${minAmount} ${currency}\nТекущая сумма: ${total} ${currency}`);
+      toast.error(t('customerMenu.minOrderError', {
+        minimum: minAmount,
+        total,
+        currency
+      }));
       return;
     }
 
@@ -74,8 +80,8 @@ const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) =>
     : { bottom: guestBottomOffset };
 
   const dineInLabel = isHotel
-    ? (tableNumber ? `${businessTypeCfg.tableLabel} ${tableNumber}` : 'В номер')
-    : (tableNumber ? `${businessTypeCfg.tableLabel} ${tableNumber}` : 'В зале');
+    ? (tableNumber ? `${businessTypeCfg.tableLabel} ${tableNumber}` : t('customerMenu.room'))
+    : (tableNumber ? `${businessTypeCfg.tableLabel} ${tableNumber}` : t('customerMenu.inHall'));
 
   return (
     <>
@@ -110,20 +116,20 @@ const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) =>
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm0 0V12" />
                     </svg>
-                    Оформляем…
+                    {t('customerMenu.placingOrder')}
                   </>
                 ) : orderMode === 'dine_in'
-                  ? `Заказать на ${total.toFixed(2)} ${currency}`
-                  : `Оформить на ${total.toFixed(2)} ${currency}`}
+                  ? t('customerMenu.orderFor', { total: total.toFixed(2), currency })
+                  : t('customerMenu.checkoutFor', { total: total.toFixed(2), currency })}
               </Button>
               {needsFulfillmentChoice && (
                 <p className="text-xs text-neutral-500 text-center">
-                  Выберите способ получения: доставка или самовывоз
+                  {t('customerMenu.chooseFulfillmentError')}
                 </p>
               )}
               {isBelowMinimum && (
                 <p className="text-xs text-error-600 text-center font-medium">
-                  Минимальная сумма: {minAmount} {currency}
+                  {t('customerMenu.minimumOrder', { amount: minAmount, currency })}
                 </p>
               )}
             </div>

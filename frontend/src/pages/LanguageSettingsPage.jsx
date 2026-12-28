@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import DashboardLayout from '../components/DashboardLayout';
 import { useUserData } from '../hooks/useUserData';
 import { useSelectedRestaurant } from '../hooks/useSelectedRestaurant';
+import { CUSTOMER_MENU_PHRASES } from '../i18n/customerMenuPhraseCatalog';
+import { restaurantService } from '../services/restaurantService';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -22,6 +24,9 @@ const LanguageSettingsPage = () => {
   const { selectedRestaurantId, setSelectedRestaurantId } = useSelectedRestaurant(userData);
   const [restaurantLanguages, setRestaurantLanguages] = useState([]);
   const [defaultLanguage, setDefaultLanguage] = useState('ru');
+  const [uiTranslations, setUiTranslations] = useState({});
+  const [selectedUiLanguage, setSelectedUiLanguage] = useState('en');
+  const [savingUiTranslations, setSavingUiTranslations] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [draggedLang, setDraggedLang] = useState(null);
@@ -42,6 +47,7 @@ const LanguageSettingsPage = () => {
     if (selectedRestaurantId) {
       setLoading(true);
       loadLanguages();
+      loadUiTranslations();
       loadDishes();
       loadCategories();
     }
@@ -58,6 +64,13 @@ const LanguageSettingsPage = () => {
       loadCategoryTranslations();
     }
   }, [selectedCategory, selectedRestaurantId]);
+
+  useEffect(() => {
+    const editableLanguages = restaurantLanguages.filter(lang => lang.languageCode !== 'ru');
+    if (editableLanguages.length && !editableLanguages.some(lang => lang.languageCode === selectedUiLanguage)) {
+      setSelectedUiLanguage(editableLanguages[0].languageCode);
+    }
+  }, [restaurantLanguages, selectedUiLanguage]);
 
   const loadLanguages = async () => {
     try {
@@ -95,6 +108,72 @@ const LanguageSettingsPage = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadUiTranslations = async () => {
+    try {
+      const response = await fetch(
+        `${API_URL}/languages/restaurants/${selectedRestaurantId}/ui-translations`,
+        { headers: { 'Authorization': `Bearer ${token}` } }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to load interface translations: ${response.status}`);
+      }
+
+      const data = await response.json();
+      setUiTranslations(data.uiTranslations && typeof data.uiTranslations === 'object'
+        ? data.uiTranslations
+        : {});
+    } catch (error) {
+      console.error('Error loading interface translations:', error);
+      setUiTranslations({});
+      toast.error('Не удалось загрузить переводы интерфейса');
+    }
+  };
+
+  const saveUiTranslations = async () => {
+    setSavingUiTranslations(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/languages/restaurants/${selectedRestaurantId}/ui-translations`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ uiTranslations })
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to save interface translations: ${response.status}`);
+      }
+
+      const data = await response.json();
+      setUiTranslations(data.uiTranslations || {});
+      restaurantService.clearMenuCache();
+      toast.success('Переводы интерфейса сохранены');
+    } catch (error) {
+      console.error('Error saving interface translations:', error);
+      toast.error('Не удалось сохранить переводы интерфейса');
+    } finally {
+      setSavingUiTranslations(false);
+    }
+  };
+
+  const updateUiTranslation = (phraseKey, translation) => {
+    setUiTranslations((current) => {
+      const languageTranslations = { ...(current[selectedUiLanguage] || {}) };
+      if (translation.trim()) {
+        languageTranslations[phraseKey] = translation;
+      } else {
+        delete languageTranslations[phraseKey];
+      }
+
+      return { ...current, [selectedUiLanguage]: languageTranslations };
+    });
   };
 
   const loadDishes = async () => {
@@ -283,6 +362,7 @@ const LanguageSettingsPage = () => {
   ];
 
   const languageManagementRestaurant = allRestaurants.find(r => r.id === languageManagementRestaurantId);
+  const editableUiLanguages = restaurantLanguages.filter(lang => lang.languageCode !== 'ru');
 
   if (!userData || allRestaurants.length === 0) {
     return (
@@ -325,7 +405,7 @@ const LanguageSettingsPage = () => {
           <div>
             {isLanguageInherited && (
               <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-800 text-sm">
-                Языки и переводы для этого филиала наследуются от главного ресторана
+                Языки и переводы интерфейса для этого филиала наследуются от главного ресторана
                 {languageManagementRestaurant ? ` «${languageManagementRestaurant.name}»` : ''}. Изменения доступны только в главном ресторане.
               </div>
             )}
@@ -348,6 +428,15 @@ const LanguageSettingsPage = () => {
                   }`}
               >
                 Переводы
+              </button>
+              <button
+                onClick={() => setActiveTab('interface')}
+                className={`px-4 py-2 font-medium ${activeTab === 'interface'
+                  ? 'border-b-2 border-primary-600 text-primary-600'
+                  : 'text-gray-600 hover:text-gray-900'
+                  }`}
+              >
+                Интерфейс меню
               </button>
             </div>
 
@@ -494,6 +583,7 @@ const LanguageSettingsPage = () => {
                                     Редактировать
                                   </button>
                                 )}
+
                               </div>
 
                               {isEditing ? (
@@ -636,6 +726,66 @@ const LanguageSettingsPage = () => {
                       </div>
                     )}
                   </>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'interface' && (
+              <div className="space-y-5">
+                <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
+                  Переводите подписи кнопок, корзины и других элементов QR-меню. Если оставить поле пустым, будет показан встроенный перевод.
+                  Для фраз с переменными сохраняйте обозначения в фигурных скобках, например {'{{name}}'}.
+                </div>
+
+                {editableUiLanguages.length > 0 ? (
+                  <>
+                    <div className="rounded-xl border border-gray-100 bg-white p-5">
+                      <label className="mb-2 block text-sm font-medium text-gray-700">Язык перевода</label>
+                      <select
+                        value={selectedUiLanguage}
+                        onChange={(event) => setSelectedUiLanguage(event.target.value)}
+                        className="input w-full"
+                        disabled={isLanguageInherited}
+                      >
+                        {editableUiLanguages.map(lang => {
+                          const language = AVAILABLE_LANGUAGES.find(item => item.code === lang.languageCode);
+                          return (
+                            <option key={lang.languageCode} value={lang.languageCode}>
+                              {language?.name || lang.languageCode.toUpperCase()}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    <div className="space-y-3">
+                      {CUSTOMER_MENU_PHRASES.map(phrase => (
+                        <label key={phrase.key} className="block rounded-xl border border-gray-100 bg-white p-4">
+                          <span className="mb-2 block text-sm font-medium text-gray-700">{phrase.sourceText}</span>
+                          <input
+                            type="text"
+                            value={uiTranslations[selectedUiLanguage]?.[phrase.key] || ''}
+                            onChange={(event) => updateUiTranslation(phrase.key, event.target.value)}
+                            className="input w-full"
+                            placeholder="Оставьте пустым, чтобы использовать встроенный перевод"
+                            disabled={isLanguageInherited}
+                          />
+                        </label>
+                      ))}
+                    </div>
+
+                    <button
+                      onClick={saveUiTranslations}
+                      disabled={savingUiTranslations || isLanguageInherited}
+                      className="w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {savingUiTranslations ? 'Сохранение...' : 'Сохранить переводы интерфейса'}
+                    </button>
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-gray-100 bg-white p-5 text-sm text-gray-600">
+                    Сначала включите хотя бы один язык кроме русского во вкладке «Языки ресторана».
+                  </div>
                 )}
               </div>
             )}

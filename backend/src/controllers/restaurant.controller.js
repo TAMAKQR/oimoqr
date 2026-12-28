@@ -31,6 +31,7 @@ const RESTAURANT_SELECT = {
   themePalette: true,
   defaultLanguage: true,
   showLanguagePopup: true,
+  uiTranslations: true,
   deliveryEnabled: true,
   deliveryFee: true,
   minOrderAmount: true,
@@ -127,6 +128,7 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
     let effectiveLanguageSettings = {
       defaultLanguage: restaurantBase.defaultLanguage,
       showLanguagePopup: restaurantBase.showLanguagePopup,
+      uiTranslations: restaurantBase.uiTranslations,
       languages: restaurantBase.languages
     };
 
@@ -136,6 +138,7 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
         select: {
           defaultLanguage: true,
           showLanguagePopup: true,
+          uiTranslations: true,
           languages: {
             where: { isEnabled: true },
             orderBy: { order: 'asc' }
@@ -147,6 +150,7 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
         effectiveLanguageSettings = {
           defaultLanguage: sourceLanguageSettings.defaultLanguage,
           showLanguagePopup: sourceLanguageSettings.showLanguagePopup,
+          uiTranslations: sourceLanguageSettings.uiTranslations,
           languages: sourceLanguageSettings.languages?.length
             ? sourceLanguageSettings.languages
             : restaurantBase.languages
@@ -330,6 +334,7 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
       ...restaurantBase,
       defaultLanguage: effectiveLanguageSettings.defaultLanguage,
       showLanguagePopup: effectiveLanguageSettings.showLanguagePopup,
+      uiTranslations: effectiveLanguageSettings.uiTranslations,
       languages: effectiveLanguageSettings.languages,
       workingHours,
       deliveryHours,

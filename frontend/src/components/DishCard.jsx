@@ -5,16 +5,17 @@ import customerService from '../services/customerService';
 import { cacheBustImage } from '../utils/imageCache';
 import ImageWithLoader from './ImageWithLoader';
 import { Button } from './ui/Button';
+import { useTranslation } from 'react-i18next';
 
-const allergenNames = {
-  gluten: 'Глютен',
-  dairy: 'Молоко',
-  nuts: 'Орехи',
-  eggs: 'Яйца',
-  fish: 'Рыба',
-  shellfish: 'Морепродукты',
-  soy: 'Соя',
-  sesame: 'Кунжут'
+const allergenTranslationKeys = {
+  gluten: 'allergenGluten',
+  dairy: 'allergenDairy',
+  nuts: 'allergenNuts',
+  eggs: 'allergenEggs',
+  fish: 'allergenFish',
+  shellfish: 'allergenShellfish',
+  soy: 'allergenSoy',
+  sesame: 'allergenSesame'
 };
 
 const parseAllergens = (value) => {
@@ -30,6 +31,7 @@ const parseAllergens = (value) => {
 };
 
 const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteToggle, onModalStateChange, restaurantId, restaurantName, canAddToCart = true, onAddToCartBlocked }) => {
+  const { t } = useTranslation();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isFavorite, setIsFavorite] = useState(Boolean(dish?.isFavorite));
@@ -93,7 +95,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
 
     // Проверяем, не из другого ли ресторана
     if (restaurantId && isOtherRestaurant(restaurantId)) {
-      if (window.confirm('В корзине блюда из другого ресторана. Очистить корзину и добавить это блюдо?')) {
+      if (window.confirm(t('customerMenu.confirmSwitchRestaurant'))) {
         switchRestaurant(restaurantId, restaurantName);
       } else {
         return;
@@ -154,7 +156,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
     });
     if (minPrice !== Infinity) {
       displayPrice = minPrice;
-      pricePrefix = 'от ';
+      pricePrefix = t('customerMenu.priceFrom');
     }
   }
 
@@ -173,7 +175,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
           onKeyDown={handleCardKeyDown}
           role="button"
           tabIndex={0}
-          aria-label={`Открыть блюдо «${dish.name}»${isAvailable ? '' : ', временно недоступно'}`}
+          aria-label={`${t('customerMenu.openDish', { name: dish.name })}${isAvailable ? '' : `, ${t('customerMenu.temporaryUnavailable')}`}`}
           className="card relative cursor-pointer transition-all duration-200 hover:border-primary-200 hover:shadow-surface active:scale-98"
         >
           {/* Плашки в правом верхнем углу */}
@@ -183,8 +185,8 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
               onClick={handleFavoriteClick}
               disabled={favoriteLoading}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 shadow-md backdrop-blur-sm transition-colors hover:bg-white"
-              title={isFavorite ? 'Удалить из избранного' : 'Добавить в избранное'}
-              aria-label={isFavorite ? 'Удалить из избранного' : 'Добавить в избранное'}
+              title={isFavorite ? t('customerMenu.removeFavorite') : t('customerMenu.addFavorite')}
+              aria-label={isFavorite ? t('customerMenu.removeFavorite') : t('customerMenu.addFavorite')}
               aria-pressed={isFavorite}
             >
               {favoriteLoading ? (
@@ -211,7 +213,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
             )}
             {!isAvailable && (
               <span className="px-3 py-1 bg-red-500 text-white text-xs font-bold rounded-full shadow-lg">
-                НЕТ В НАЛИЧИИ
+                {t('customerMenu.noAvailable')}
               </span>
             )}
             {dish.discount && isAvailable && (
@@ -255,9 +257,9 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                       <span
                         key={allergen}
                         className="inline-flex items-center gap-1 px-2 py-0.5 bg-orange-100 text-orange-800 text-xs rounded-full"
-                        title={allergenNames[allergen]}
+                        title={t(`customerMenu.${allergenTranslationKeys[allergen]}`)}
                       >
-                        {allergenNames[allergen]}
+                        {t(`customerMenu.${allergenTranslationKeys[allergen]}`)}
                       </span>
                     ))}
                   </div>
@@ -286,7 +288,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                     onClick={handleAddClick}
                     className={`w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 flex items-center justify-center bg-primary-600 hover:bg-primary-700 text-white rounded-full text-2xl font-light transition-all shadow-md active:scale-95 ${isAdding ? 'animate-spin-once' : ''
                       }`}
-                    aria-label="Добавить в корзину"
+                    aria-label={t('customerMenu.addToCart')}
                   >
                     +
                   </button>
@@ -294,7 +296,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                   <button
                     disabled
                     className="w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 flex items-center justify-center bg-gray-300 text-gray-500 rounded-full text-2xl font-light cursor-not-allowed"
-                    aria-label="Недоступно"
+                    aria-label={t('customerMenu.unavailable')}
                   >
                     ×
                   </button>
@@ -331,7 +333,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
           onKeyDown={handleCardKeyDown}
           role="button"
           tabIndex={0}
-          aria-label={`Открыть блюдо «${dish.name}»${isAvailable ? '' : ', временно недоступно'}`}
+          aria-label={`${t('customerMenu.openDish', { name: dish.name })}${isAvailable ? '' : `, ${t('customerMenu.temporaryUnavailable')}`}`}
           className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition-all duration-200 hover:border-primary-200 hover:shadow-surface active:scale-98"
         >
           <div className="relative w-full aspect-[4/3]">
@@ -356,7 +358,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
               )}
               {!isAvailable && (
                 <span className="px-3 py-1 bg-red-500 text-white text-xs font-bold rounded-full shadow-lg">
-                  НЕТ В НАЛИЧИИ
+                  {t('customerMenu.noAvailable')}
                 </span>
               )}
               {dish.discount && isAvailable && (
@@ -383,9 +385,9 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                     <span
                       key={allergen}
                       className="inline-flex items-center gap-1 px-2 py-0.5 bg-orange-100 text-orange-800 text-xs rounded-full"
-                      title={allergenNames[allergen]}
+                      title={t(`customerMenu.${allergenTranslationKeys[allergen]}`)}
                     >
-                      {allergenNames[allergen]}
+                      {t(`customerMenu.${allergenTranslationKeys[allergen]}`)}
                     </span>
                   ))}
                 </div>
@@ -414,7 +416,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                   onClick={handleAddClick}
                   className={`w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 flex items-center justify-center bg-primary-600 hover:bg-primary-700 text-white rounded-full text-2xl font-light transition-all shadow-md active:scale-95 ${isAdding ? 'animate-spin-once' : ''
                     }`}
-                  aria-label="Добавить в корзину"
+                  aria-label={t('customerMenu.addToCart')}
                 >
                   +
                 </button>
@@ -422,7 +424,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                 <button
                   disabled
                   className="w-10 h-10 sm:w-12 sm:h-12 flex-shrink-0 flex items-center justify-center bg-gray-300 text-gray-500 rounded-full text-2xl font-light cursor-not-allowed"
-                  aria-label="Недоступно"
+                  aria-label={t('customerMenu.unavailable')}
                 >
                   ✕
                 </button>
@@ -457,7 +459,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
           onKeyDown={handleCardKeyDown}
           role="button"
           tabIndex={0}
-          aria-label={`Открыть блюдо «${dish.name}»${isAvailable ? '' : ', временно недоступно'}`}
+          aria-label={`${t('customerMenu.openDish', { name: dish.name })}${isAvailable ? '' : `, ${t('customerMenu.temporaryUnavailable')}`}`}
           className="flex h-full min-h-[320px] cursor-pointer flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition-all duration-200 hover:border-primary-200 hover:shadow-surface active:scale-98 sm:min-h-[360px]"
         >
           {dish.image ? (
@@ -483,7 +485,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                 )}
                 {!isAvailable && (
                   <span className="px-2 py-0.5 bg-red-500 text-white text-[11px] font-semibold rounded-full shadow">
-                    Нет
+                    {t('customerMenu.noAvailable')}
                   </span>
                 )}
               </div>
@@ -492,7 +494,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                 onClick={handleFavoriteClick}
                 disabled={favoriteLoading}
                 className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 shadow-md backdrop-blur-sm transition hover:bg-white"
-                aria-label={isFavorite ? 'Удалить из избранного' : 'Добавить в избранное'}
+                aria-label={isFavorite ? t('customerMenu.removeFavorite') : t('customerMenu.addFavorite')}
                 aria-pressed={isFavorite}
               >
                 {favoriteLoading ? (
@@ -528,8 +530,8 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
               {allergens.length > 0 && (
                 <div className="flex flex-wrap gap-1 mt-1">
                   {allergens.slice(0, 4).map((allergen) => (
-                    <span key={allergen} className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800" title={allergenNames[allergen]}>
-                      {allergenNames[allergen]}
+                    <span key={allergen} className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800" title={t(`customerMenu.${allergenTranslationKeys[allergen]}`)}>
+                      {t(`customerMenu.${allergenTranslationKeys[allergen]}`)}
                     </span>
                   ))}
                 </div>
@@ -558,7 +560,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                 <button
                   onClick={handleAddClick}
                   className={`flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-xl font-light text-white shadow-md transition-all hover:bg-primary-700 active:scale-95 ${isAdding ? 'animate-spin-once' : ''}`}
-                  aria-label="Добавить в корзину"
+                  aria-label={t('customerMenu.addToCart')}
                 >
                   +
                 </button>
@@ -566,7 +568,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                 <button
                   disabled
                   className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-full bg-gray-200 text-xl text-gray-500"
-                  aria-label="Временно недоступно"
+                  aria-label={t('customerMenu.temporaryUnavailable')}
                 >
                   ×
                 </button>
@@ -600,7 +602,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
         onKeyDown={handleCardKeyDown}
         role="button"
         tabIndex={0}
-        aria-label={`Открыть блюдо «${dish.name}»${isAvailable ? '' : ', временно недоступно'}`}
+        aria-label={`${t('customerMenu.openDish', { name: dish.name })}${isAvailable ? '' : `, ${t('customerMenu.temporaryUnavailable')}`}`}
         className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition-all duration-200 hover:border-primary-200 hover:shadow-surface active:scale-98"
       >
         {/* Image */}
@@ -622,7 +624,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
               )}
               {!isAvailable && (
                 <span className="px-2 py-0.5 bg-red-500 text-white text-[10px] font-bold rounded shadow-lg">
-                  НЕТ
+                  {t('customerMenu.noAvailable')}
                 </span>
               )}
               {dish.discount && isAvailable && (
@@ -637,7 +639,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
               onClick={handleFavoriteClick}
               disabled={favoriteLoading}
               className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 shadow-md backdrop-blur-sm transition-colors hover:bg-white"
-              aria-label={isFavorite ? 'Удалить из избранного' : 'Добавить в избранное'}
+              aria-label={isFavorite ? t('customerMenu.removeFavorite') : t('customerMenu.addFavorite')}
               aria-pressed={isFavorite}
             >
               {favoriteLoading ? (
@@ -679,9 +681,9 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
                   <span
                     key={allergen}
                     className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-800"
-                    title={allergenNames[allergen]}
+                    title={t(`customerMenu.${allergenTranslationKeys[allergen]}`)}
                   >
-                    {allergenNames[allergen]}
+                    {t(`customerMenu.${allergenTranslationKeys[allergen]}`)}
                   </span>
                 ))}
               </div>
@@ -711,7 +713,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
               <button
                 onClick={handleAddClick}
                 className={`flex h-11 w-11 items-center justify-center rounded-full bg-primary-600 text-lg font-light text-white shadow-md transition-all hover:bg-primary-700 active:scale-95 ${isAdding ? 'animate-spin-once' : ''}`}
-                aria-label="Добавить в корзину"
+                aria-label={t('customerMenu.addToCart')}
               >
                 +
               </button>
@@ -719,7 +721,7 @@ const DishCard = ({ dish, currency = '₽', style = 'horizontal', onFavoriteTogg
               <button
                 disabled
                 className="flex h-11 w-11 cursor-not-allowed items-center justify-center rounded-full bg-gray-200 text-lg text-gray-500"
-                aria-label="Временно недоступно"
+                aria-label={t('customerMenu.temporaryUnavailable')}
               >
                 ×
               </button>
