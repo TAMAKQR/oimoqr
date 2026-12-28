@@ -123,8 +123,39 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
       }
     }
 
+    const menuSourceRestaurantId = restaurantBase.sharedMenuSourceRestaurantId || restaurantBase.id;
+    let effectiveLanguageSettings = {
+      defaultLanguage: restaurantBase.defaultLanguage,
+      showLanguagePopup: restaurantBase.showLanguagePopup,
+      languages: restaurantBase.languages
+    };
+
+    if (restaurantBase.sharedMenuSourceRestaurantId) {
+      const sourceLanguageSettings = await prisma.restaurant.findUnique({
+        where: { id: menuSourceRestaurantId },
+        select: {
+          defaultLanguage: true,
+          showLanguagePopup: true,
+          languages: {
+            where: { isEnabled: true },
+            orderBy: { order: 'asc' }
+          }
+        }
+      });
+
+      if (sourceLanguageSettings) {
+        effectiveLanguageSettings = {
+          defaultLanguage: sourceLanguageSettings.defaultLanguage,
+          showLanguagePopup: sourceLanguageSettings.showLanguagePopup,
+          languages: sourceLanguageSettings.languages?.length
+            ? sourceLanguageSettings.languages
+            : restaurantBase.languages
+        };
+      }
+    }
+
     if (!language) {
-      language = restaurantBase.defaultLanguage;
+      language = effectiveLanguageSettings.defaultLanguage;
     }
 
     // 2) Проверка активной подписки именно для этого ресторана
@@ -165,7 +196,6 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
 
     // 3) Загружаем категории/блюда отдельно и фильтруем переводы на уровне БД
     const t3 = Date.now();
-    const menuSourceRestaurantId = restaurantBase.sharedMenuSourceRestaurantId || restaurantBase.id;
     let categories;
     try {
       const modifierOptionSelect = await getModifierOptionSelect();
@@ -255,33 +285,6 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
       ? [restaurantBase.sharedMenuSourceRestaurantId, restaurantBase.id]
       : [restaurantBase.id];
 
-    let effectiveLanguageSettings = {
-      showLanguagePopup: restaurantBase.showLanguagePopup,
-      languages: restaurantBase.languages
-    };
-
-    if (restaurantBase.sharedMenuSourceRestaurantId) {
-      const sourceLanguageSettings = await prisma.restaurant.findUnique({
-        where: { id: menuSourceRestaurantId },
-        select: {
-          showLanguagePopup: true,
-          languages: {
-            where: { isEnabled: true },
-            orderBy: { order: 'asc' }
-          }
-        }
-      });
-
-      if (sourceLanguageSettings) {
-        effectiveLanguageSettings = {
-          showLanguagePopup: sourceLanguageSettings.showLanguagePopup,
-          languages: sourceLanguageSettings.languages?.length
-            ? sourceLanguageSettings.languages
-            : restaurantBase.languages
-        };
-      }
-    }
-
     const stopList = await prisma.dishStop.findMany({
       where: {
         restaurantId: { in: effectiveStopRestaurantIds },
@@ -325,6 +328,7 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
 
     const restaurantWithImageUrl = {
       ...restaurantBase,
+      defaultLanguage: effectiveLanguageSettings.defaultLanguage,
       showLanguagePopup: effectiveLanguageSettings.showLanguagePopup,
       languages: effectiveLanguageSettings.languages,
       workingHours,

@@ -181,10 +181,10 @@ const MenuPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [selectedLanguage, setSelectedLanguage] = useState('ru');
+  const [selectedLanguage, setSelectedLanguage] = useState(null);
   const [availableLanguages, setAvailableLanguages] = useState([]);
   const [showLanguagePrompt, setShowLanguagePrompt] = useState(false);
-  const [languagePromptHandled, setLanguagePromptHandled] = useState(false);
+  const [handledLanguagePromptRestaurantId, setHandledLanguagePromptRestaurantId] = useState(null);
   const [isCustomerLoggedIn, setIsCustomerLoggedIn] = useState(false);
   const [hasDeliveryAddress, setHasDeliveryAddress] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -612,20 +612,14 @@ const MenuPage = () => {
   }, [subdomain, selectedLanguage, loadRestaurant]);
 
   useEffect(() => {
-    if (!restaurant?.id || languagePromptHandled) return;
-    if (!restaurant.showLanguagePopup || availableLanguages.length <= 1) return;
-
-    const promptKey = `language_prompt_seen_${restaurant.id}`;
-    if (sessionStorage.getItem(promptKey) === 'true') return;
-
-    setShowLanguagePrompt(true);
-  }, [restaurant?.id, restaurant?.showLanguagePopup, availableLanguages, languagePromptHandled]);
+    if (!restaurant?.id || handledLanguagePromptRestaurantId === restaurant.id) return;
+    setShowLanguagePrompt(Boolean(restaurant.showLanguagePopup && availableLanguages.length > 1));
+  }, [restaurant?.id, restaurant?.showLanguagePopup, availableLanguages, handledLanguagePromptRestaurantId]);
 
   const closeLanguagePrompt = () => {
     if (restaurant?.id) {
-      sessionStorage.setItem(`language_prompt_seen_${restaurant.id}`, 'true');
+      setHandledLanguagePromptRestaurantId(restaurant.id);
     }
-    setLanguagePromptHandled(true);
     setShowLanguagePrompt(false);
   };
 
@@ -931,7 +925,7 @@ const MenuPage = () => {
               <div className="grid gap-2">
                 {availableLanguages.map((lang) => {
                   const languageCode = lang.languageCode;
-                  const isActive = languageCode === selectedLanguage;
+                  const isActive = languageCode === (selectedLanguage || restaurant?.defaultLanguage);
 
                   return (
                     <Button
@@ -955,7 +949,7 @@ const MenuPage = () => {
         {availableLanguages.length > 0 && (
           <div className="fixed left-3 top-3 z-40 rounded-xl border border-gray-200 bg-white/95 shadow-md backdrop-blur">
             <select
-              value={selectedLanguage}
+              value={selectedLanguage || restaurant?.defaultLanguage || availableLanguages[0]?.languageCode}
               onChange={(e) => setSelectedLanguage(e.target.value)}
               aria-label="Язык меню"
               className="min-h-11 cursor-pointer rounded-xl border-0 bg-transparent px-3 py-2 text-sm font-semibold uppercase text-gray-700 focus:outline-none"
