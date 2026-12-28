@@ -1,6 +1,11 @@
 const customerMenuResources = {
   ru: {
     menuLoadError: 'Не удалось открыть меню',
+    addressMapHint: 'Укажите адрес на карте',
+    navBonuses: 'Бонусы',
+    navOrders: 'Заказы',
+    navFavorites: 'Избранное',
+    navProfile: 'Профиль',
     openMenu: 'Открыть меню',
     retry: 'Повторить',
     selectLanguage: 'Выберите язык',
@@ -258,6 +263,11 @@ const customerMenuResources = {
   },
   en: {
     menuLoadError: 'Could not open the menu',
+    addressMapHint: 'Choose an address on the map',
+    navBonuses: 'Bonuses',
+    navOrders: 'Orders',
+    navFavorites: 'Favorites',
+    navProfile: 'Profile',
     openMenu: 'Open menu',
     retry: 'Try again',
     selectLanguage: 'Choose a language',
@@ -515,6 +525,11 @@ const customerMenuResources = {
   },
   kg: {
     menuLoadError: 'Менюну ачуу мүмкүн болгон жок',
+    addressMapHint: 'Даректи картадан тандаңыз',
+    navBonuses: 'Бонустар',
+    navOrders: 'Заказдар',
+    navFavorites: 'Тандалгандар',
+    navProfile: 'Профиль',
     openMenu: 'Менюну ачуу',
     retry: 'Кайра аракет кылуу',
     selectLanguage: 'Тилди тандаңыз',
@@ -772,6 +787,11 @@ const customerMenuResources = {
   },
   tr: {
     menuLoadError: 'Menü açılamadı',
+    addressMapHint: 'Haritadan bir adres seçin',
+    navBonuses: 'Bonuslar',
+    navOrders: 'Siparişler',
+    navFavorites: 'Favoriler',
+    navProfile: 'Profil',
     openMenu: 'Menüyü aç',
     retry: 'Tekrar dene',
     selectLanguage: 'Dil seçin',

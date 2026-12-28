@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 const IconBonuses = ({ className = 'w-6 h-6' }) => (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -31,25 +32,25 @@ const IconUser = ({ className = 'w-6 h-6' }) => (
 const menuItems = [
     {
         id: 'bonuses',
-        label: 'Бонусы',
+        labelKey: 'navBonuses',
         Icon: IconBonuses,
         path: '/customer/bonuses'
     },
     {
         id: 'orders',
-        label: 'Заказы',
+        labelKey: 'navOrders',
         Icon: IconOrders,
         path: '/customer/orders'
     },
     {
         id: 'favorites',
-        label: 'Избранное',
+        labelKey: 'navFavorites',
         Icon: IconHeart,
         path: '/customer/favorites'
     },
     {
         id: 'profile',
-        label: 'Профиль',
+        labelKey: 'navProfile',
         Icon: IconUser,
         path: '/customer/profile'
     }
@@ -58,6 +59,7 @@ const menuItems = [
 export default function CustomerBottomNav() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { t } = useTranslation();
     const navRef = useRef(null);
 
     // Пробрасываем фактическую высоту нижнего меню в CSS переменную
@@ -98,7 +100,7 @@ export default function CustomerBottomNav() {
                                     }`}
                             >
                                 <span className="mb-0.5"><Icon className="w-6 h-6" /></span>
-                                <span className="text-xs font-medium">{item.label}</span>
+                                <span className="text-xs font-medium">{t(`customerMenu.${item.labelKey}`)}</span>
                             </button>
                         );
                     })}

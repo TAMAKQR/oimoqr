@@ -135,9 +135,9 @@ const getCurrencySymbol = (currencyCode) => {
 const GUEST_DELIVERY_LOCATION_KEY = 'guest-delivery-location';
 const GUEST_DELIVERY_LOCATION_PROMPT_KEY = 'guest-delivery-location-prompted';
 const hasHouseNumber = (address = '') => /\d/.test(String(address || '').trim());
-const formatCompactAddress = (address = '') => {
+const formatCompactAddress = (address = '', emptyAddressLabel) => {
   const normalized = String(address || '').trim();
-  if (!normalized) return 'Уточните адрес на карте';
+  if (!normalized) return emptyAddressLabel;
   const parts = normalized.split(',').map((part) => part.trim()).filter(Boolean);
   const partsWithoutCountry = parts.filter((part) => !/^(казахстан|kазақстан|kyrgyzstan|киргизия|россия)$/i.test(part));
   const source = partsWithoutCountry.length ? partsWithoutCountry : parts;
@@ -1114,7 +1114,10 @@ const MenuPage = () => {
                     className="flex-1 min-w-0 truncate text-left text-sm font-semibold text-gray-900"
                     title={guestDeliveryLocation?.address || ''}
                   >
-                    {formatCompactAddress(guestDeliveryLocation?.address)}
+                    {formatCompactAddress(
+                      guestDeliveryLocation?.address,
+                      t('customerMenu.addressMapHint')
+                    )}
                   </button>
                   <button
                     onClick={() => setShowGuestMapModal(true)}

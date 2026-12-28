@@ -124,7 +124,7 @@ const WorkingHoursSection = ({ restaurant }) => {
     if (restaurant.isTemporarilyClosed) {
       setCurrentStatus({
         isOpen: false,
-        message: restaurant.closureReason || 'Временно закрыто'
+        message: restaurant.closureReason || t('customerMenu.temporarilyClosed')
       });
       setDeliveryStatus(getScheduleStatus(normalizedDeliveryHours, t));
       return;
