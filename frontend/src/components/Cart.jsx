@@ -7,7 +7,7 @@ import { getBusinessType } from '../utils/businessTypes';
 import { Button } from './ui/Button';
 import { useTranslation } from 'react-i18next';
 
-const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) => {
+const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false, onRequestFulfillment }) => {
   const { customer } = useCustomerAuthStore();
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -38,7 +38,11 @@ const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) =>
     if (!items.length) return;
 
     if (needsFulfillmentChoice) {
-      toast.error(t('customerMenu.chooseFulfillmentError'));
+      if (onRequestFulfillment) {
+        onRequestFulfillment();
+      } else {
+        toast.error(t('customerMenu.chooseFulfillmentError'));
+      }
       return;
     }
 
@@ -106,8 +110,8 @@ const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) =>
               <Button
                 type="button"
                 onClick={handleCheckout}
-                disabled={isCheckingOut || needsFulfillmentChoice || isBelowMinimum}
-                variant={isBelowMinimum || needsFulfillmentChoice ? 'secondary' : 'primary'}
+                disabled={isCheckingOut || isBelowMinimum}
+                variant={isBelowMinimum ? 'secondary' : 'primary'}
                 size="lg"
               >
                 {isCheckingOut ? (
@@ -118,7 +122,9 @@ const Cart = ({ restaurant, isDishModalOpen = false, hideOnDesktop = false }) =>
                     </svg>
                     {t('customerMenu.placingOrder')}
                   </>
-                ) : orderMode === 'dine_in'
+                ) : needsFulfillmentChoice
+                  ? t('customerMenu.chooseFulfillmentToContinue')
+                  : orderMode === 'dine_in'
                   ? t('customerMenu.orderFor', { total: total.toFixed(2), currency })
                   : t('customerMenu.checkoutFor', { total: total.toFixed(2), currency })}
               </Button>

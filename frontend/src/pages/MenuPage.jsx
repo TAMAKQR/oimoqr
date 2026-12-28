@@ -200,6 +200,7 @@ const MenuPage = () => {
   const [guestAddressCity, setGuestAddressCity] = useState('');
   const [isAutoLocating, setIsAutoLocating] = useState(false);
   const [showGuestMapModal, setShowGuestMapModal] = useState(false);
+  const [showFulfillmentModal, setShowFulfillmentModal] = useState(false);
   const categoryRefs = useRef({});
   const categoryButtonRefs = useRef({});
   const categoryMenuRef = useRef(null);
@@ -702,22 +703,26 @@ const MenuPage = () => {
   const isDeliveryMode = orderMode === 'delivery';
   const isPickupMode = orderMode === 'pickup';
   const hasSelectedFulfillmentMode = isDeliveryMode || isPickupMode;
+  const needsFulfillmentChoice = !hasSelectedFulfillmentMode && orderMode !== 'dine_in';
   const hasGuestDeliveryLocation = Boolean(
     Number.isFinite(Number(guestDeliveryLocation?.latitude))
     && Number.isFinite(Number(guestDeliveryLocation?.longitude))
   );
   const isGuestAddressConfirmed = Boolean(guestDeliveryLocation?.confirmed);
   const hasConfirmedGuestDeliveryLocation = hasGuestDeliveryLocation && Boolean(guestDeliveryLocation?.confirmed);
-  const canAddToCart = orderMode === 'dine_in'
+  const canAddToCart = orderMode === null
+    || orderMode === 'dine_in'
     || isPickupMode
     || (isDeliveryMode && deliveryAvailable && (isCustomerLoggedIn ? hasDeliveryAddress : hasConfirmedGuestDeliveryLocation));
 
-  const handleAddToCartBlocked = () => {
-    if (!hasSelectedFulfillmentMode && orderMode !== 'dine_in') {
-      toast.error(t('customerMenu.chooseFulfillmentError'));
-      return;
+  useEffect(() => {
+    if (!displayRestaurant || displayRestaurant.businessType === 'HOTEL' || tableFromUrl || dineInParam) return;
+    if (!deliveryAvailable && orderMode !== 'pickup') {
+      setOrderMode('pickup', null);
     }
+  }, [displayRestaurant, deliveryAvailable, orderMode, tableFromUrl, dineInParam, setOrderMode]);
 
+  const handleAddToCartBlocked = () => {
     if (!isDeliveryMode) return;
 
     if (!isCustomerLoggedIn) {
@@ -879,17 +884,7 @@ const MenuPage = () => {
     }, 1000);
   };
 
-  const handleDesktopCheckout = () => {
-    if (!isCartForCurrentRestaurant) {
-      toast.error(t('customerMenu.basketOtherPoint'));
-      return;
-    }
-    if (!hasSelectedFulfillmentMode && orderMode !== 'dine_in') {
-      toast.error(t('customerMenu.chooseFulfillmentError'));
-      return;
-    }
-    if (!effectiveCartItemCount || isBelowMinimum) return;
-
+  const navigateToCheckout = () => {
     navigate('/checkout', {
       state: {
         restaurant: displayRestaurant,
@@ -898,6 +893,26 @@ const MenuPage = () => {
         currency: currencySymbol,
       },
     });
+  };
+
+  const handleFulfillmentSelection = (mode) => {
+    setOrderMode(mode, null);
+    setShowFulfillmentModal(false);
+    navigateToCheckout();
+  };
+
+  const handleDesktopCheckout = () => {
+    if (!isCartForCurrentRestaurant) {
+      toast.error(t('customerMenu.basketOtherPoint'));
+      return;
+    }
+    if (needsFulfillmentChoice) {
+      setShowFulfillmentModal(true);
+      return;
+    }
+    if (!effectiveCartItemCount || isBelowMinimum) return;
+
+    navigateToCheckout();
   };
 
   if (loading) {
@@ -1481,14 +1496,71 @@ const MenuPage = () => {
                   : 'bg-primary-600 text-white hover:bg-primary-700'
                   }`}
               >
-                {t('customerMenu.checkout')}
+                {needsFulfillmentChoice
+                  ? t('customerMenu.chooseFulfillmentToContinue')
+                  : t('customerMenu.checkout')}
               </button>
             </div>
           </aside>
         </div>
 
         {/* Cart */}
-        <Cart restaurant={displayRestaurant} isDishModalOpen={isDishModalOpen} hideOnDesktop />
+        <Cart
+          restaurant={displayRestaurant}
+          isDishModalOpen={isDishModalOpen}
+          hideOnDesktop
+          onRequestFulfillment={() => setShowFulfillmentModal(true)}
+        />
+
+        {showFulfillmentModal && (
+          <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 px-0 sm:items-center sm:px-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="fulfillment-dialog-title"
+              className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl"
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <h2 id="fulfillment-dialog-title" className="text-lg font-semibold text-gray-900">
+                  {t('customerMenu.fulfillmentMethod')}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowFulfillmentModal(false)}
+                  className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
+                  aria-label={t('customerMenu.close')}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="mb-4 text-sm text-gray-600">
+                {t('customerMenu.chooseFulfillmentError')}
+              </p>
+              <div className="grid gap-2">
+                {deliveryAvailable && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    className="w-full"
+                    onClick={() => handleFulfillmentSelection('delivery')}
+                  >
+                    {t('customerMenu.delivery')}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant={deliveryAvailable ? 'secondary' : 'primary'}
+                  size="lg"
+                  className="w-full"
+                  onClick={() => handleFulfillmentSelection('pickup')}
+                >
+                  {t('customerMenu.pickup')}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {showGuestMapModal && !isCustomerLoggedIn && isDeliveryMode && (
           <div className="fixed inset-0 z-[70] bg-black/40">
