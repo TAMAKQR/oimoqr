@@ -1035,17 +1035,17 @@ const RestaurantSettingsPage = () => {
                 <input
                   type="checkbox"
                   id="showLanguagePopup"
-                  checked={showLanguagePopup}
-                  onChange={(e) => setShowLanguagePopup(e.target.checked)}
+                  checked={!showLanguagePopup}
+                  onChange={(e) => setShowLanguagePopup(!e.target.checked)}
                   className="w-5 h-5 mt-0.5"
                   disabled={isInheritedSettingsRestaurant}
                 />
                 <div>
                   <label htmlFor="showLanguagePopup" className="font-medium">
-                    Спрашивать язык при каждом открытии меню
+                    Автоматически открывать меню на языке по умолчанию
                   </label>
                   <p className="text-sm text-gray-500 mt-1">
-                    Если выключено, меню сразу откроется на языке по умолчанию из раздела «Языки». Для филиалов настройка наследуется от главного ресторана.
+                    Язык по умолчанию задается в разделе «Языки»; посетитель сможет переключить его в меню. Если выключить настройку, язык будет запрашиваться при каждом открытии. Для филиалов настройка наследуется от главного ресторана.
                   </p>
                 </div>
               </div>
