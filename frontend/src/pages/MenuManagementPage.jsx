@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { menuService } from '../services/menuService';
 import { restaurantService } from '../services/restaurantService';
+import { categoryGroupService } from '../services/categoryGroupService';
 import modifierTemplateService from '../services/modifierTemplateService';
 import api from '../services/api';
 import toast from 'react-hot-toast';
@@ -159,9 +160,7 @@ const MenuManagementPage = () => {
 
   const loadCategoryGroups = async (restaurantId) => {
     try {
-      const { categoryGroupService } = await import('../services/categoryGroupService');
       const groups = await categoryGroupService.getCategoryGroups(restaurantId);
-      console.log('Loaded category groups:', groups);
       setCategoryGroups(groups);
     } catch (err) {
       console.error('Error loading category groups:', err);
@@ -1346,23 +1345,9 @@ const CategoryModal = ({ category, restaurantId, onClose, onSave, categoryGroups
   const [categoryGroupId, setCategoryGroupId] = useState(category?.categoryGroupId || '');
   const [saving, setSaving] = useState(false);
 
-  console.log('📝 CategoryModal render:', {
-    categoryId: category?.id,
-    categoryName: category?.name,
-    categoryGroupId: category?.categoryGroupId,
-    currentCategoryGroupId: categoryGroupId,
-    availableGroups: categoryGroups?.length
-  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log('Attempting to save category with data:', {
-      category: category ? 'editing existing' : 'creating new',
-      name,
-      order: parseInt(sortOrder),
-      categoryGroupId: categoryGroupId || null,
-      restaurantId
-    });
     setSaving(true);
 
     try {
@@ -1557,10 +1542,8 @@ const DishModal = ({ dish, categoryId, categories = [], currency = '₽', onClos
   const loadAllDishes = async () => {
     setLoadingDishes(true);
     try {
-      console.log('🔄 Loading dishes for restaurant:', restaurantId);
       const response = await api.get(`/dishes/restaurant/${restaurantId}/all`);
       const data = response.data;
-      console.log(`✅ Loaded ${data.length} dishes`);
       setAllDishes(data);
     } catch (err) {
       console.error('❌ Error loading dishes:', err);
@@ -1866,11 +1849,6 @@ const DishModal = ({ dish, categoryId, categories = [], currency = '₽', onClos
   };
 
   const handleUploadOptionImage = async (modifier, option, file) => {
-    console.log('📸 [Upload Start] Starting image upload...');
-    console.log('📸 [Upload Start] File:', file?.name, 'Size:', file?.size, 'Type:', file?.type);
-    console.log('📸 [Upload Start] Modifier:', modifier.id, modifier.name);
-    console.log('📸 [Upload Start] Option:', option.id, option.name);
-    console.log('📸 [Upload Start] Option.isNew:', option.isNew);
 
     if (!file) {
       console.error('❌ [Upload Error] No file provided');
@@ -1885,17 +1863,11 @@ const DishModal = ({ dish, categoryId, categories = [], currency = '₽', onClos
     }
 
     try {
-        console.log('[Upload API] Calling uploadModifierOptionImage...');
-      const result = await menuService.uploadModifierOptionImage(option.id, file, (progress) => {
-        console.log(`[Upload Progress] ${progress}%`);
-      }, restaurantId);
+      const result = await menuService.uploadModifierOptionImage(option.id, file, undefined, restaurantId);
 
-      console.log('✅ [Upload Success] Result:', result);
-      console.log('✅ [Upload Success] Image URL:', result.imageUrl);
 
       // Upload returns a new asset URL, so cache busting is unnecessary here.
       const newImageUrl = result.imageUrl;
-      console.log('🔄 [Update State] Setting new image URL:', newImageUrl);
 
       setModifiers(modifiers.map(m =>
         m.id === modifier.id
@@ -1908,7 +1880,6 @@ const DishModal = ({ dish, categoryId, categories = [], currency = '₽', onClos
           : m
       ));
 
-      console.log('✅ [Upload Complete] Image uploaded successfully');
       toast.success('Фото загружено');
     } catch (err) {
       console.error('❌ [Upload Error] Full error:', err);
@@ -1994,26 +1965,18 @@ const DishModal = ({ dish, categoryId, categories = [], currency = '₽', onClos
       // Upload image if selected
       if (imageFile) {
         let imageUploadFailed = false;
-        console.log('🖼️ [Dish Image] Starting upload...');
-        console.log('🖼️ [Dish Image] File:', imageFile.name, 'Size:', imageFile.size, 'Type:', imageFile.type);
-        console.log('🖼️ [Dish Image] Dish ID:', savedDish.id);
 
         setUploadingImage(true);
         setUploadProgress(0);
         try {
-          console.log('[Dish Image] Calling uploadDishImage...');
           const result = await menuService.uploadDishImage(savedDish.id, imageFile, (progress) => {
-            console.log(`[Dish Image] Progress: ${progress}%`);
             setUploadProgress(progress);
           });
 
-          console.log('✅ [Dish Image] Upload successful:', result);
-          console.log('✅ [Dish Image] Image URL:', result?.imageUrl);
 
           // Upload returns a new asset URL, so cache busting is unnecessary here.
           if (result?.imageUrl) {
             const newUrl = result.imageUrl;
-            console.log('🔄 [Dish Image] Setting image URL:', newUrl);
             setCurrentImageUrl(newUrl);
           }
         } catch (err) {

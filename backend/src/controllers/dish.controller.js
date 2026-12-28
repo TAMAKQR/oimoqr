@@ -87,7 +87,6 @@ export const getDishes = async (req, res, next) => {
 export const getRestaurantDishes = async (req, res, next) => {
   try {
     const { restaurantId } = req.params;
-    console.log('🍽️ [getRestaurantDishes] Loading dishes for restaurant:', restaurantId);
 
     const dishes = await prisma.dish.findMany({
       where: {
@@ -115,7 +114,6 @@ export const getRestaurantDishes = async (req, res, next) => {
       orderBy: { name: 'asc' }
     });
 
-    console.log(`✅ [getRestaurantDishes] Found ${dishes.length} dishes`);
     res.json(dishes);
   } catch (error) {
     console.error('❌ [getRestaurantDishes] Error:', error);
@@ -126,7 +124,6 @@ export const getRestaurantDishes = async (req, res, next) => {
 export const createDish = async (req, res, next) => {
   try {
     const { name, description, price, deliveryPrice, categoryId, order, allergens, discount, badge, autoRecommendationsEnabled } = req.body;
-    console.log('Creating dish:', { name, categoryId, price });
 
     // Validate price
     const parsedPrice = parseFloat(price);
@@ -189,7 +186,6 @@ export const createDish = async (req, res, next) => {
       autoRecommendationsEnabled: Boolean(autoRecommendationsEnabled)
     };
 
-    console.log('Saving dish to database:', dishData);
     const dish = await prisma.dish.create({
       data: dishData
     });
@@ -209,7 +205,6 @@ export const updateDish = async (req, res, next) => {
     const { id } = req.params;
     const { name, description, price, deliveryPrice, order, isActive, allergens, discount, badge, autoRecommendationsEnabled } = req.body;
 
-    console.log('📝 Updating dish:', { id, name, price, allergens, discount, badge });
 
     // Validate price if provided
     let parsedPrice = undefined;
@@ -275,7 +270,6 @@ export const updateDish = async (req, res, next) => {
     if (autoRecommendationsEnabled !== undefined) updateData.autoRecommendationsEnabled = Boolean(autoRecommendationsEnabled);
     if (req.body.recommendationIds !== undefined) updateData.recommendationIds = req.body.recommendationIds;
 
-    console.log('📝 Update data:', updateData);
 
     if (Object.keys(updateData).length === 0) {
       return res.status(400).json({ error: 'No data to update' });
@@ -286,7 +280,6 @@ export const updateDish = async (req, res, next) => {
       data: updateData
     });
 
-    console.log('✅ Dish updated successfully');
 
     res.json({
       ...updatedDish,
@@ -300,27 +293,14 @@ export const updateDish = async (req, res, next) => {
 export const uploadDishImage = async (req, res, next) => {
   try {
     const { id } = req.params;
-    console.log('🖼️ [Backend] Upload dish image request received');
-    console.log('🖼️ [Backend] Dish ID:', id);
-    console.log('🖼️ [Backend] Request file:', req.file);
-    console.log('🖼️ [Backend] User:', req.user?.id);
 
     if (!req.file) {
       console.error('❌ [Backend] No file uploaded in request');
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    console.log('🖼️ [Backend] File details:', {
-      filename: req.file.filename,
-      originalname: req.file.originalname,
-      mimetype: req.file.mimetype,
-      size: req.file.size,
-      path: req.file.path,
-      destination: req.file.destination
-    });
 
     // Check if user has access to this dish's restaurant
-    console.log('🔍 [Backend] Looking for dish...');
     const dish = await prisma.dish.findUnique({
       where: { id },
       include: {
@@ -337,21 +317,9 @@ export const uploadDishImage = async (req, res, next) => {
       return res.status(404).json({ error: 'Dish not found' });
     }
 
-    console.log('✅ [Backend] Dish found:', {
-      dishId: dish.id,
-      dishName: dish.name,
-      categoryId: dish.category.id,
-      restaurantId: dish.category.restaurant.id
-    });
 
     // Check user access
     const restaurantId = dish.category.restaurant.id;
-    console.log('🔐 [Backend] Checking user access to restaurant:', restaurantId);
-    console.log('🔐 [Backend] User data:', {
-      userId: req.user.id,
-      ownedRestaurants: req.user.restaurants?.map(r => r.id),
-      staffRestaurants: req.user.restaurantStaff?.map(s => s.restaurantId)
-    });
 
     if (!ensureOwnerAccessToRestaurant(req, res, restaurantId)) {
       console.error('❌ [Backend] User does not have owner access to this restaurant');
@@ -359,27 +327,23 @@ export const uploadDishImage = async (req, res, next) => {
       return;
     }
 
-    console.log('✅ [Backend] User has access: as owner');
 
     // Get image URL (Cloudinary returns full URL, local storage returns filename)
     const imageUrl = req.file.path && req.file.path.startsWith('http')
       ? req.file.path
       : `/uploads/${req.file.filename}`;
 
-    console.log('🖼️ [Backend] Generated image URL:', imageUrl);
 
     if (dish.image && dish.image !== imageUrl) {
       await deleteCloudinaryAssetByUrl(dish.image);
     }
 
     // Update dish with image
-    console.log('💾 [Backend] Updating dish with image...');
     const updatedDish = await prisma.dish.update({
       where: { id },
       data: { image: imageUrl }
     });
 
-    console.log('✅ [Backend] Dish updated successfully:', updatedDish);
 
     res.json({
       message: 'Image uploaded successfully',
@@ -940,26 +904,14 @@ export const uploadModifierOptionImage = async (req, res, next) => {
   try {
     const { optionId } = req.params;
     await ensureModifierManagementAllowed(req.query.restaurantId || req.body.restaurantId);
-    console.log('📸 [Backend] Upload modifier option image request received');
-    console.log('📸 [Backend] Option ID:', optionId);
-    console.log('📸 [Backend] Request file:', req.file);
-    console.log('📸 [Backend] User:', req.user?.id);
 
     if (!req.file) {
       console.error('❌ [Backend] No file uploaded in request');
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    console.log('📸 [Backend] File details:', {
-      filename: req.file.filename,
-      originalname: req.file.originalname,
-      mimetype: req.file.mimetype,
-      size: req.file.size,
-      path: req.file.path
-    });
 
     // Check if option exists
-    console.log('🔍 [Backend] Looking for modifier option...');
     const option = await prisma.modifierOption.findUnique({
       where: { id: optionId },
       include: {
@@ -984,24 +936,9 @@ export const uploadModifierOptionImage = async (req, res, next) => {
       return res.status(404).json({ error: 'Modifier option not found' });
     }
 
-    console.log('✅ [Backend] Modifier option found:', {
-      optionId: option.id,
-      optionName: option.name,
-      modifierId: option.modifier.id,
-      modifierName: option.modifier.name,
-      dishId: option.modifier.dish.id,
-      dishName: option.modifier.dish.name,
-      restaurantId: option.modifier.dish.category.restaurant.id
-    });
 
     // Check user access to restaurant
     const restaurantId = option.modifier.dish.category.restaurant.id;
-    console.log('🔐 [Backend] Checking user access to restaurant:', restaurantId);
-    console.log('🔐 [Backend] User data:', {
-      userId: req.user.id,
-      ownedRestaurants: req.user.restaurants?.map(r => r.id),
-      staffRestaurants: req.user.restaurantStaff?.map(s => s.restaurantId)
-    });
 
     if (!ensureOwnerAccessToRestaurant(req, res, restaurantId)) {
       console.error('❌ [Backend] User does not have owner access to this restaurant');
@@ -1009,27 +946,23 @@ export const uploadModifierOptionImage = async (req, res, next) => {
       return;
     }
 
-    console.log('✅ [Backend] User has access: as owner');
 
     // Get image URL
     const imageUrl = req.file.path && req.file.path.startsWith('http')
       ? req.file.path
       : `/uploads/${req.file.filename}`;
 
-    console.log('📸 [Backend] Generated image URL:', imageUrl);
 
     if (option.image && option.image !== imageUrl) {
       await deleteCloudinaryAssetByUrl(option.image);
     }
 
     // Update option with image
-    console.log('💾 [Backend] Updating modifier option with image...');
     const updatedOption = await prisma.modifierOption.update({
       where: { id: optionId },
       data: { image: imageUrl }
     });
 
-    console.log('✅ [Backend] Modifier option updated successfully:', updatedOption);
 
     res.json({
       message: 'Modifier option image uploaded successfully',
@@ -1108,7 +1041,6 @@ export const getDishRecommendations = async (req, res, next) => {
     const limit = parseInt(req.query.limit, 10) || 4;
     const requestedRestaurantId = req.query.restaurantId ? String(req.query.restaurantId) : null;
 
-    console.log(`🔍 [Recommendations] Getting recommendations for dish: ${dishId}`);
 
     // Get the dish with safe field selection
     const dish = await prisma.dish.findUnique({
@@ -1177,15 +1109,14 @@ export const getDishRecommendations = async (req, res, next) => {
       manualRecommendationIds = dishWithRecommendations?.recommendationIds || [];
       autoRecommendationsEnabled = Boolean(dishWithRecommendations?.autoRecommendationsEnabled);
     } catch (err) {
-      console.log('⚠️ [Recommendations] recommendation config fields not available yet');
       try {
         const dishWithRecommendations = await prisma.dish.findUnique({
           where: { id: dishId },
           select: { recommendationIds: true }
         });
         manualRecommendationIds = dishWithRecommendations?.recommendationIds || [];
-      } catch {
-        console.log('⚠️ [Recommendations] recommendationIds field not available yet');
+      } catch (fallbackError) {
+        console.warn('Failed to load legacy recommendation settings:', fallbackError);
       }
     }
 
@@ -1232,7 +1163,7 @@ export const getDishRecommendations = async (req, res, next) => {
           }));
         }
       } catch (error) {
-        console.log('Statistics-based recommendations failed:', error.message);
+        console.warn('Failed to load statistics-based recommendations:', error);
       }
     }
 

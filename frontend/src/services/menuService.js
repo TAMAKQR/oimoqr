@@ -45,15 +45,10 @@ export const menuService = {
   },
 
   uploadDishImage: async (dishId, file, onProgress) => {
-    console.log('📡 [API Service] uploadDishImage called');
-    console.log('📡 [API Service] Dish ID:', dishId);
-    console.log('📡 [API Service] File:', file?.name, file?.size, file?.type);
 
     const formData = new FormData();
     formData.append('image', file);
 
-    console.log('📡 [API Service] FormData created for dish image');
-    console.log('📡 [API Service] Sending POST to:', `/dishes/${dishId}/upload-image`);
 
     try {
       const response = await api.post(`/dishes/${dishId}/upload-image`, formData, {
@@ -63,13 +58,11 @@ export const menuService = {
         onUploadProgress: (progressEvent) => {
           if (onProgress && progressEvent.total) {
             const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            console.log(`📡 [API Service] Dish image upload progress: ${percentCompleted}%`);
             onProgress(percentCompleted);
           }
         },
       });
 
-      console.log('✅ [API Service] Dish image upload successful:', response.data);
       return response.data;
     } catch (error) {
       console.error('❌ [API Service] Dish image upload failed:', error);
@@ -136,15 +129,10 @@ export const menuService = {
 
   // ✅ Modifier Options - Image upload/delete
   uploadModifierOptionImage: async (optionId, file, onProgress, restaurantId) => {
-    console.log('📡 [API Service] uploadModifierOptionImage called');
-    console.log('📡 [API Service] Option ID:', optionId);
-    console.log('📡 [API Service] File:', file?.name, file?.size, file?.type);
 
     const formData = new FormData();
     formData.append('image', file);
 
-    console.log('📡 [API Service] FormData created');
-    console.log('📡 [API Service] Sending POST to:', `/dishes/modifiers/options/${optionId}/upload-image`);
 
     try {
       const response = await api.post(`/dishes/modifiers/options/${optionId}/upload-image`, formData, {
@@ -155,13 +143,11 @@ export const menuService = {
         onUploadProgress: (progressEvent) => {
           if (onProgress && progressEvent.total) {
             const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            console.log(`📡 [API Service] Upload progress: ${percentCompleted}%`);
             onProgress(percentCompleted);
           }
         },
       });
 
-      console.log('✅ [API Service] Upload successful:', response.data);
       return response.data;
     } catch (error) {
       console.error('❌ [API Service] Upload failed:', error);

@@ -12,7 +12,6 @@ const transporter = nodemailer.createTransport({
 
 export const sendWelcomeEmail = async (email, name, restaurantName, trialDays = 7) => {
   if (process.env.DISABLE_EMAIL === 'true') {
-    console.log('Email sending is disabled for local development');
     return;
   }
   
@@ -43,7 +42,6 @@ export const sendWelcomeEmail = async (email, name, restaurantName, trialDays = 
 
 export const sendTrialEndingEmail = async (email, name, daysLeft) => {
   if (process.env.DISABLE_EMAIL === 'true') {
-    console.log('Email sending is disabled for local development');
     return;
   }
 
@@ -66,7 +64,6 @@ export const sendTrialEndingEmail = async (email, name, daysLeft) => {
 
 export const sendSubscriptionActivatedEmail = async (email, name, plan) => {
   if (process.env.DISABLE_EMAIL === 'true') {
-    console.log('Email sending is disabled for local development');
     return;
   }
 

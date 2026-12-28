@@ -19,7 +19,7 @@ let storage;
 
 if (isCloudinaryConfigured) {
   // Use Cloudinary storage for production
-  console.log('✅ Using Cloudinary for file storage');
+  console.info('Using Cloudinary for file storage');
   storage = new CloudinaryStorage({
     cloudinary: cloudinary,
         params: {
@@ -33,7 +33,7 @@ if (isCloudinaryConfigured) {
   });
 } else {
   // Fallback to local storage for development
-  console.log('⚠️ Using local storage (not recommended for production)');
+  console.warn('Using local storage for file uploads; configure Cloudinary for production');
   const uploadDir = join(__dirname, '../../uploads');
   if (!existsSync(uploadDir)) {
     mkdirSync(uploadDir, { recursive: true });

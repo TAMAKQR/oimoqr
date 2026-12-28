@@ -17,7 +17,7 @@ class WhatsAppService {
                 this.client = twilio(this.accountSid, this.authToken);
 
                 if (this.verifySid) {
-                    console.log('✅ Twilio Verify API configured (SMS)');
+                    console.info('Twilio Verify API configured for SMS');
                 } else {
                     console.warn('⚠️ TWILIO_VERIFY_SID not set — Twilio Verify API will not work');
                 }
@@ -48,7 +48,6 @@ class WhatsAppService {
                     channel: 'sms'
                 });
 
-            console.log(`✅ SMS verification code sent to ${formattedNumber}, status: ${verification.status}`);
             return { success: true, status: verification.status, channel: 'sms' };
         } catch (error) {
             console.error('❌ Failed to send SMS verification:', error);
@@ -72,7 +71,6 @@ class WhatsAppService {
                     code: code
                 });
 
-            console.log(`🔐 Verification check for ${formattedNumber}: ${verificationCheck.status}`);
 
             return {
                 success: verificationCheck.status === 'approved',

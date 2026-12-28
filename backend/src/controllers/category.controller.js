@@ -104,15 +104,6 @@ export const getCategories = async (req, res, next) => {
       menuSourceRestaurantId
     });
 
-    // Debug: log modifiers data
-    categories.forEach(cat => {
-      cat.dishes.forEach(dish => {
-        if (dish.modifiers && dish.modifiers.length > 0) {
-          console.log(`📦 Dish "${dish.name}" modifiers:`, JSON.stringify(dish.modifiers, null, 2));
-        }
-      });
-    });
-
     // Map 'image' field to 'imageUrl' for frontend compatibility
     const categoriesWithImageUrl = categories.map(category => {
       const { dishes, ...categoryRest } = category;
@@ -178,13 +169,6 @@ export const createCategory = async (req, res, next) => {
       return;
     }
 
-    console.log('📝 Creating category:', {
-      name,
-      description,
-      restaurantId,
-      order: order || 'auto',
-      categoryGroupId: categoryGroupId || null
-    });
 
     // ✅ Если order не указан, добавляем категорию в конец списка
     let categoryOrder = order;
@@ -206,7 +190,6 @@ export const createCategory = async (req, res, next) => {
       }
     });
 
-    console.log('✅ Category created successfully:', category);
     res.status(201).json(category);
   } catch (error) {
     console.error('❌ Error creating category:', error);
@@ -219,14 +202,6 @@ export const updateCategory = async (req, res, next) => {
     const { id } = req.params;
     const { name, description, order, isActive, categoryGroupId } = req.body;
 
-    console.log('📝 Updating category:', {
-      id,
-      name,
-      description,
-      order,
-      isActive,
-      categoryGroupId: categoryGroupId || null
-    });
 
     // Check if user has access to this category's restaurant
     const category = await prisma.category.findUnique({
@@ -252,7 +227,6 @@ export const updateCategory = async (req, res, next) => {
       }
     });
 
-    console.log('✅ Category updated successfully:', updatedCategory);
     res.json(updatedCategory);
   } catch (error) {
     console.error('❌ Error updating category:', error);
@@ -292,7 +266,6 @@ export const reorderCategories = async (req, res, next) => {
     const { restaurantId } = req.params;
     const { categoryIds } = req.body;
 
-    console.log('Reorder categories:', { restaurantId, categoryIds, userId: req.user.id });
 
     if (!Array.isArray(categoryIds) || categoryIds.length === 0) {
       return res.status(400).json({ error: 'Invalid categoryIds' });

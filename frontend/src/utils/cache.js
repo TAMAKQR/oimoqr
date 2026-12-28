@@ -23,7 +23,6 @@ export const getFromCache = (key) => {
         return null;
     }
 
-    console.log(`💾 Cache HIT for ${key}`);
     return item.data;
 };
 
@@ -34,7 +33,6 @@ export const getFromCache = (key) => {
  * @param {number} duration - длительность кэша в мс (по умолчанию 5 минут)
  */
 export const setToCache = (key, data, duration = CACHE_DURATION) => {
-    console.log(`💾 Cache SET for ${key}`);
     cache.set(key, {
         data,
         expiry: Date.now() + duration
@@ -46,7 +44,6 @@ export const setToCache = (key, data, duration = CACHE_DURATION) => {
  * @param {string} key - ключ кэша
  */
 export const clearCache = (key) => {
-    console.log(`💾 Cache CLEAR for ${key}`);
     cache.delete(key);
 };
 
@@ -55,7 +52,6 @@ export const clearCache = (key) => {
  * @param {string} prefix - префикс ключей
  */
 export const clearCacheByPrefix = (prefix) => {
-    console.log(`💾 Cache CLEAR PREFIX for ${prefix}`);
     for (const key of cache.keys()) {
         if (key.startsWith(prefix)) {
             cache.delete(key);
@@ -67,7 +63,6 @@ export const clearCacheByPrefix = (prefix) => {
  * Очистить весь кэш
  */
 export const clearAllCache = () => {
-    console.log('💾 Cache CLEAR ALL');
     cache.clear();
 };
 
@@ -84,17 +79,11 @@ export const getCacheSize = () => {
  */
 export const cleanupExpiredCache = () => {
     const now = Date.now();
-    let cleaned = 0;
 
     for (const [key, item] of cache.entries()) {
         if (now > item.expiry) {
             cache.delete(key);
-            cleaned++;
         }
-    }
-
-    if (cleaned > 0) {
-        console.log(`💾 Cache cleaned: ${cleaned} expired items`);
     }
 };
 

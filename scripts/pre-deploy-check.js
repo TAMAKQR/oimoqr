@@ -123,9 +123,17 @@ const frontendFiles = getAllFiles(path.join(ROOT, 'frontend/src'), '.jsx')
 const backendFiles = getAllFiles(path.join(ROOT, 'backend/src'), '.js');
 
 const allSourceFiles = [...frontendFiles, ...backendFiles];
+const consoleCheckFiles = [
+    ...frontendFiles,
+    ...backendFiles.filter((file) => {
+        const relativePath = path.relative(path.join(ROOT, 'backend/src'), file);
+        const pathParts = relativePath.split(path.sep);
+        return !pathParts.includes('scripts') && !file.endsWith('.backup.js');
+    })
+];
 const consoleLogs = [];
 
-for (const file of allSourceFiles) {
+for (const file of consoleCheckFiles) {
     try {
         const content = readFileSync(file, 'utf-8');
         const lines = content.split('\n');

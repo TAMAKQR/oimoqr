@@ -119,7 +119,6 @@ export const register = async (req, res, next) => {
 export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    console.log('Login attempt:', { email });
 
     if (!email || !password) {
       console.warn('Login failed: Email and password are required');
@@ -187,11 +186,6 @@ export const login = async (req, res, next) => {
       restaurants
     };
 
-    console.log('Login successful for:', {
-      userId: user.id,
-      email: user.email,
-      isAdmin: user.isAdmin
-    });
 
     res.json({
       message: 'Login successful',

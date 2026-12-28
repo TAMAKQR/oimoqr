@@ -63,20 +63,16 @@ const RESTAURANT_SELECT = {
 
 export const getRestaurantBySubdomain = async (req, res, next) => {
   try {
-    const startTime = Date.now();
     const { subdomain } = req.params;
     let { language, latitude, longitude } = req.query;
     const now = new Date();
 
-    console.log(`⏱️ [Menu Load] Starting for subdomain: ${subdomain}, language: ${language}`);
 
     // 1) Быстро получаем базовую информацию ресторана (нужно для defaultLanguage)
-    const t1 = Date.now();
     let restaurantBase = await prisma.restaurant.findUnique({
       where: { subdomain },
       select: RESTAURANT_SELECT
     });
-    console.log(`⏱️ [Menu Load] Restaurant base: ${Date.now() - t1}ms`);
 
     if (!restaurantBase) {
       return res.status(404).json({ error: 'Restaurant not found' });
@@ -107,7 +103,6 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
 
           // Если нашли ближайший и это не текущий ресторан - переключаемся
           if (nearest && nearest.id !== restaurantBase.id) {
-            console.log(`📍 [Menu Load] Switching to nearest open restaurant: ${nearest.name} (${nearest.id})`);
 
             const nearestRestaurant = await prisma.restaurant.findUnique({
               where: { id: nearest.id },
@@ -163,7 +158,6 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
     }
 
     // 2) Проверка активной подписки именно для этого ресторана
-    const t2 = Date.now();
     const activeSubscription = await prisma.subscription.findFirst({
       where: {
         restaurantId: restaurantBase.id,
@@ -177,7 +171,6 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
         user: { select: { id: true } }
       }
     });
-    console.log(`⏱️ [Menu Load] Subscription check: ${Date.now() - t2}ms`);
 
     if (!activeSubscription) {
       return res.status(403).json({ error: 'Restaurant subscription is not active' });
@@ -431,9 +424,6 @@ export const getRestaurantBySubdomain = async (req, res, next) => {
       }
     }).catch(err => {
       console.error('Error tracking menu view:', err);
-      const totalTime = Date.now() - startTime;
-      console.log(`⏱️ [Menu Load] ✅ TOTAL TIME: ${totalTime}ms`);
-
     });
 
     res.json(restaurantWithImageUrl);
@@ -735,14 +725,12 @@ export const uploadBanner = async (req, res, next) => {
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    console.log('ðŸ–¼ï¸ Uploading banner:', { filename: req.file.filename, path: req.file.path });
 
     // Get image URL (Cloudinary returns full URL, local storage returns filename)
     const bannerUrl = req.file.path && req.file.path.startsWith('http')
       ? req.file.path
       : `/uploads/${req.file.filename}`;
 
-    console.log('ðŸ–¼ï¸ Banner URL:', bannerUrl);
 
     // Add banner to restaurant
     const restaurant = await prisma.restaurant.findUnique({
@@ -895,14 +883,12 @@ export const uploadLogo = async (req, res, next) => {
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    console.log('ðŸ¢ Uploading logo:', { filename: req.file.filename, path: req.file.path });
 
     // Get image URL (Cloudinary returns full URL, local storage returns filename)
     const logoUrl = req.file.path && req.file.path.startsWith('http')
       ? req.file.path
       : `/uploads/${req.file.filename}`;
 
-    console.log('ðŸ¢ Logo URL:', logoUrl);
 
     const currentRestaurant = await prisma.restaurant.findUnique({
       where: { id },
@@ -918,7 +904,6 @@ export const uploadLogo = async (req, res, next) => {
       data: { logo: logoUrl }
     });
 
-    console.log('âœ… Logo updated successfully');
 
     // Parse banners for response (SQLite compatibility)
     if (updatedRestaurant.banners && typeof updatedRestaurant.banners === 'string') {
@@ -1629,26 +1614,6 @@ export const copyMenu = async (req, res, next) => {
     if (!sourceRestaurant) {
       return res.status(404).json({ error: 'Source restaurant not found' });
     }
-
-    // Log modifiers for debugging
-    console.log('ðŸ“‹ Copying menu from restaurant:', sourceRestaurantId);
-    sourceRestaurant.categories.forEach(cat => {
-      cat.dishes.forEach(dish => {
-        if (dish.modifiers && dish.modifiers.length > 0) {
-          console.log(`ðŸ“¦ Dish "${dish.name}" has ${dish.modifiers.length} modifiers`);
-          dish.modifiers.forEach(mod => {
-            const optionsCount = mod.options?.length || 0;
-            const hasDirectPrice = mod.price !== null && mod.price !== undefined;
-            console.log(`  â”œâ”€ Modifier "${mod.name}": ${optionsCount} options${hasDirectPrice ? ` (legacy price: ${mod.price})` : ''}`);
-            if (mod.options && mod.options.length > 0) {
-              mod.options.forEach(opt => {
-                console.log(`  â”‚  â”œâ”€ Option "${opt.name}": ${opt.price} price`);
-              });
-            }
-          });
-        }
-      });
-    });
 
     // Delete existing categories and groups in target restaurant
     await prisma.category.deleteMany({

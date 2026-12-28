@@ -135,11 +135,6 @@ export const uploadGroupImage = async (req, res, next) => {
             return res.status(400).json({ error: 'No file uploaded' });
         }
 
-        console.log('📸 Uploading group image:', {
-            filename: req.file.filename,
-            path: req.file.path,
-            destination: req.file.destination
-        });
 
         // Check if group exists
         const group = await prisma.categoryGroup.findUnique({
@@ -160,7 +155,6 @@ export const uploadGroupImage = async (req, res, next) => {
             ? req.file.path
             : `/uploads/${req.file.filename}`;
 
-        console.log('📸 Group image URL:', imageUrl);
 
         if (group.image && group.image !== imageUrl) {
             await deleteCloudinaryAssetByUrl(group.image);

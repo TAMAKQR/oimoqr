@@ -95,7 +95,6 @@ export const createModifierTemplate = async (req, res, next) => {
       return;
     }
 
-    console.log('📝 Creating modifier template:', { name, type, isRequired, optionsCount: options?.length });
 
     const template = await prisma.modifierTemplate.create({
       data: {
@@ -112,7 +111,6 @@ export const createModifierTemplate = async (req, res, next) => {
       }
     });
 
-    console.log('✅ Modifier template created:', template.id);
     res.status(201).json(template);
   } catch (error) {
     console.error('❌ Error creating modifier template:', error);
@@ -153,7 +151,6 @@ export const updateModifierTemplate = async (req, res, next) => {
       return;
     }
 
-    console.log('📝 Updating modifier template:', id);
 
     // Обновляем основные данные шаблона
     const template = await prisma.modifierTemplate.update({
@@ -189,7 +186,6 @@ export const updateModifierTemplate = async (req, res, next) => {
       }
     });
 
-    console.log('✅ Modifier template updated:', id);
     res.json(updatedTemplate);
   } catch (error) {
     console.error('❌ Error updating modifier template:', error);
@@ -230,7 +226,6 @@ export const deleteModifierTemplate = async (req, res, next) => {
       return;
     }
 
-    console.log('🗑️ Deleting modifier template:', id);
 
     // Проверяем, используется ли шаблон
     const usageCount = await prisma.modifier.count({
@@ -247,7 +242,6 @@ export const deleteModifierTemplate = async (req, res, next) => {
       where: { id }
     });
 
-    console.log('✅ Modifier template deleted:', id);
     res.json({ message: 'Шаблон удален успешно' });
   } catch (error) {
     console.error('❌ Error deleting modifier template:', error);
@@ -277,7 +271,6 @@ export const applyTemplateToDish = async (req, res, next) => {
       return;
     }
 
-    console.log('🔧 Applying template to dish:', { templateId, dishId });
 
     // Получаем шаблон с опциями
     const template = await prisma.modifierTemplate.findUnique({
@@ -311,7 +304,6 @@ export const applyTemplateToDish = async (req, res, next) => {
       }
     });
 
-    console.log('✅ Template applied to dish:', modifier.id);
     res.status(201).json(modifier);
   } catch (error) {
     console.error('❌ Error applying template to dish:', error);
@@ -352,14 +344,12 @@ export const syncModifiersWithTemplate = async (req, res, next) => {
       return;
     }
 
-    console.log('🔄 Syncing modifiers with template:', id);
 
     // Находим все модификаторы, созданные из этого шаблона
     const modifiers = await prisma.modifier.findMany({
       where: { templateId: id }
     });
 
-    console.log(`📊 Found ${modifiers.length} modifiers to sync`);
 
     // Обновляем каждый модификатор
     for (const modifier of modifiers) {
@@ -389,7 +379,6 @@ export const syncModifiersWithTemplate = async (req, res, next) => {
       });
     }
 
-    console.log(`✅ Synced ${modifiers.length} modifiers`);
     res.json({
       message: `Обновлено ${modifiers.length} модификаторов`,
       count: modifiers.length

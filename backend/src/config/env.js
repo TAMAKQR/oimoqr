@@ -81,5 +81,3 @@ if (!Number.isInteger(config.finik.webhookToleranceSeconds) || config.finik.webh
 if (!Number.isInteger(config.finik.requestTimeoutMs) || config.finik.requestTimeoutMs < 1000) {
   throw new Error('❌ FINIK_REQUEST_TIMEOUT_MS must be an integer >= 1000');
 }
-
-console.log('✅ Environment variables validated successfully');

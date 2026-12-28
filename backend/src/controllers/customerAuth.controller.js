@@ -161,7 +161,6 @@ export const sendWhatsAppCode = async (req, res, next) => {
     try {
         const { phoneNumber } = req.body;
 
-        console.log('📱 Sending SMS verification code to:', phoneNumber);
 
         if (!phoneNumber) {
             return res.status(400).json({ error: 'Phone number is required' });
@@ -179,7 +178,6 @@ export const sendWhatsAppCode = async (req, res, next) => {
         try {
             const result = await whatsappService.sendVerificationCode(formattedPhone);
 
-            console.log(`✅ Verification code sent to ${formattedPhone}`);
 
             res.json({
                 success: true,
@@ -189,10 +187,6 @@ export const sendWhatsAppCode = async (req, res, next) => {
             });
         } catch (error) {
             console.error('❌ Failed to send verification:', error);
-            // В dev-режиме показываем ошибку подробнее
-            if (process.env.NODE_ENV === 'development') {
-                console.log(`⚠️ DEV MODE - SMS verification failed: ${error.message}`);
-            }
             res.status(500).json({
                 error: 'Failed to send verification code',
                 details: error.message
@@ -207,7 +201,6 @@ export const verifyWhatsAppCode = async (req, res, next) => {
     try {
         const { phoneNumber, code, restaurantId } = req.body;
 
-        console.log('🔐 Verifying SMS code for:', phoneNumber);
 
         if (!phoneNumber || !code) {
             return res.status(400).json({ error: 'Phone number and code are required' });
@@ -240,7 +233,6 @@ export const verifyWhatsAppCode = async (req, res, next) => {
                     registeredRestaurantId: restaurantId || null
                 }
             });
-            console.log(`✅ New customer created via SMS: ${customer.id}`);
         } else {
             // Обновляем ресторан если нужно
             if (restaurantId && !customer.registeredRestaurantId) {
@@ -249,7 +241,6 @@ export const verifyWhatsAppCode = async (req, res, next) => {
                     data: { registeredRestaurantId: restaurantId }
                 });
             }
-            console.log(`✅ Existing customer logged in via SMS: ${customer.id}`);
         }
 
         // Генерируем JWT токен

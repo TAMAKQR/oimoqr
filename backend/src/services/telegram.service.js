@@ -55,7 +55,8 @@ class TelegramService {
                 }
             });
 
-            console.log('✅ Telegram Bot initialized (polling enabled)');
+            console.info('Telegram bot initialized with polling enabled');
+
 
             // Обработка ошибок polling (чтобы не крашился сервер)
             this.bot.on('polling_error', (error) => {
@@ -134,7 +135,6 @@ class TelegramService {
 
     async sendNewOrderNotification(order, restaurant) {
         if (!this.bot || !restaurant.telegramGroupId) {
-            console.log('⚠️ Telegram notifications not configured for restaurant:', restaurant.name);
             return;
         }
 
@@ -207,7 +207,6 @@ ${order.notes ? `📝 **Комментарий:** ${order.notes}` : ''}
                 disable_web_page_preview: true
             });
 
-            console.log(`✅ Telegram notification sent for order ${normalizedOrderNumber}`);
         } catch (error) {
             console.error('❌ Failed to send Telegram notification:', error.message);
         }

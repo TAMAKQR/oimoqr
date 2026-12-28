@@ -92,9 +92,7 @@ const CategoryGroupsModal = ({ restaurantId, categories, onClose, onSave }) => {
 
                 // Загрузка изображения, если выбрано
                 if (imageFile) {
-                    await categoryGroupService.uploadGroupImage(editingGroup.id, imageFile, (progress) => {
-                        console.log('Upload progress:', progress);
-                    });
+                    await categoryGroupService.uploadGroupImage(editingGroup.id, imageFile);
                 }
 
                 toast.success('Группа обновлена');
@@ -104,9 +102,7 @@ const CategoryGroupsModal = ({ restaurantId, categories, onClose, onSave }) => {
 
                 // Загрузка изображения, если выбрано
                 if (imageFile) {
-                    await categoryGroupService.uploadGroupImage(newGroup.id, imageFile, (progress) => {
-                        console.log('Upload progress:', progress);
-                    });
+                    await categoryGroupService.uploadGroupImage(newGroup.id, imageFile);
                 }
 
                 toast.success('Группа создана');

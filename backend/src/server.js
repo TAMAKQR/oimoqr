@@ -47,25 +47,6 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
-// Расширенное логирование для отладки CORS + timing (только DEV)
-if (process.env.NODE_ENV !== 'production') {
-  app.use((req, res, next) => {
-    console.log(`CORS DEBUG: method=${req.method}, origin=${req.headers.origin}, url=${req.originalUrl}`);
-    console.log('CORS DEBUG: headers:', req.headers);
-    next();
-  });
-
-  // Timing middleware — логируем время выполнения каждого запроса
-  app.use((req, res, next) => {
-    const start = Date.now();
-    res.on('finish', () => {
-      const ms = Date.now() - start;
-      console.log(`TIMING: ${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`);
-    });
-    next();
-  });
-}
-
 // ✅ ОПТИМИЗАЦИЯ: HTTP Кэширование для статических данных
 app.use((req, res, next) => {
   // Кэшируем GET запросы к API ресторанов, категорий и блюд ТОЛЬКО для публичных запросов
@@ -124,11 +105,6 @@ const isAllowedOrigin = (origin) => {
 // ✅ Упрощенная и более надежная CORS конфигурация для production
 const corsOptions = {
   origin: (origin, callback) => {
-    // Логируем для отладки
-    if (process.env.NODE_ENV !== 'production') {
-      console.log('🔒 CORS CHECK: origin =', origin);
-    }
-
     // Server-to-server / health checks / curl / Postman
     if (!origin) return callback(null, true);
 
@@ -228,9 +204,9 @@ app.use(errorHandler);
 
 // ✅ Single start command
 app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-  console.log(`📝 Environment: ${config.nodeEnv}`);
-  console.log(`🌐 Frontend URL: ${config.frontendUrl}`);
+  console.info(`Server running on port ${PORT}`);
+  console.info(`Environment: ${config.nodeEnv}`);
+  console.info(`Frontend URL: ${config.frontendUrl}`);
 });
 
 export default app;

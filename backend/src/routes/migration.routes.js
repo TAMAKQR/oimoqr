@@ -11,7 +11,6 @@ router.post('/migrate-modifiers', authenticate, async (req, res, next) => {
       return res.status(403).json({ error: 'Admin access required' });
     }
 
-    console.log('🔄 Starting modifier migration...');
 
     // Get all modifiers
     const modifiers = await prisma.modifier.findMany({
@@ -20,7 +19,6 @@ router.post('/migrate-modifiers', authenticate, async (req, res, next) => {
       }
     });
 
-    console.log(`Found ${modifiers.length} modifiers`);
 
     let migratedCount = 0;
     const migrated = [];
@@ -28,7 +26,6 @@ router.post('/migrate-modifiers', authenticate, async (req, res, next) => {
     for (const modifier of modifiers) {
       // If modifier has no options but has a price, create an option
       if (modifier.options.length === 0 && modifier.price !== null && modifier.price !== undefined) {
-        console.log(`  ✅ Migrating modifier "${modifier.name}" (price: ${modifier.price})`);
         
         const option = await prisma.modifierOption.create({
           data: {
@@ -48,7 +45,6 @@ router.post('/migrate-modifiers', authenticate, async (req, res, next) => {
       }
     }
 
-    console.log(`\n✅ Migration complete! Created ${migratedCount} modifier options.`);
 
     res.json({
       success: true,

@@ -296,7 +296,6 @@ export const updateUserSubscription = async (req, res, next) => {
     const { userId } = req.params;
     const { pricingTierId, status, durationMonths, startDate, endDate } = req.body;
 
-    console.log('Admin updating user subscription:', { userId, pricingTierId, status, durationMonths, startDate, endDate });
 
     // Validate input
     if (!pricingTierId && !status) {
@@ -373,7 +372,6 @@ export const updateUserSubscription = async (req, res, next) => {
         currentPeriodEnd: periodEnd
       };
 
-      console.log('Activating pricing tier:', updateData);
 
       activationEmailPlan = pricingTier.name;
     } else if (status) {
@@ -475,7 +473,6 @@ export const updateUserSubscription = async (req, res, next) => {
       }
     }
 
-    console.log('Subscriptions updated successfully:', subscriptions.map(s => s.id).join(', '));
     res.json(subscriptions[0]); // Возвращаем первую подписку для обратной совместимости
   } catch (error) {
     console.error('Error in updateUserSubscription:', error);
@@ -488,7 +485,6 @@ export const updateSubscription = async (req, res, next) => {
     const { id } = req.params;
     const { plan, status, pricingTierId } = req.body;
 
-    console.log('Admin updating subscription:', { id, plan, status, pricingTierId });
 
     // Validate input
     if (!plan && !status && !pricingTierId) {
@@ -623,7 +619,6 @@ export const updateSubscription = async (req, res, next) => {
       }
     }
 
-    console.log('Subscription updated successfully:', result.updatedSubscription.id);
     res.json(result.updatedSubscription);
   } catch (error) {
     console.error('Error in updateSubscription:', error);
@@ -745,7 +740,6 @@ export const updateUserCredentials = async (req, res, next) => {
     const { userId } = req.params;
     const { email, password } = req.body;
 
-    console.log('Admin updating user credentials:', { userId, email, hasPassword: !!password });
 
     // Validate input
     if (!email && !password) {
@@ -821,7 +815,6 @@ export const updateUserCredentials = async (req, res, next) => {
       }
     });
 
-    console.log('User credentials updated successfully:', updatedUser.id);
     res.json({
       message: 'User credentials updated successfully',
       user: updatedUser

@@ -224,10 +224,10 @@ const DishModal = ({
         const data = await response.json();
         setRecommendations(data.recommendations || []);
       } else {
-        console.log(`⚠️ Recommendations API returned ${response.status}, feature not available yet`);
+        console.warn('Recommendations request failed:', response.status);
       }
     } catch (error) {
-      console.log('ℹ️ Recommendations not available:', error.message);
+      console.warn('Failed to load recommendations:', error);
     } finally {
       setLoadingRecommendations(false);
     }
